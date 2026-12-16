@@ -25,7 +25,7 @@
   const KEY = 'finance-university:v1';
   const blank = () => ({
     progress: {}, notes: {}, bookmarks: [], later: [], quiz: {}, time: {}, days: [],
-    revision: {}, journal: '', calc: {}, settings: { theme: 'auto', schedule: [1, 3, 7, 15, 30] }
+    revision: {}, journal: '', calc: {}, settings: { theme: 'dark', schedule: [1, 3, 7, 15, 30] }
   });
   function load() {
     try {
@@ -72,6 +72,8 @@
     quiz: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
     chart: 'M4 20V10M10 20V4M16 20v-7M2 20h20',
     book: 'M4 5a2 2 0 0 1 2-2h6v18H6a2 2 0 0 1-2-2zM12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6',
+    github: 'M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21',
+    linkedin: 'M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4V9h4v1.5A4 4 0 0 1 16 8zM6 9H2v12h4zM4 6a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
     spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
     gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
     search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
@@ -168,7 +170,7 @@
     return '<span class="chip">New</span>';
   }
   function lessonCard(l) {
-    return `<a class="lcard" href="#/lesson/${l.id}">
+    return `<a class="lcard ${modClass(l.module)}" href="#/lesson/${l.id}">
       <div class="lcard-top"><span class="lcard-day">Day ${l.day} · Lesson ${l.order}</span>${chip(l.id)}</div>
       <h3>${esc(l.title)}</h3><p>${esc(l.summary)}</p>
       <div class="lcard-meta"><span>${l.level}</span><span>${l.minutes} min</span><span>${l.quiz.length} quiz questions</span></div></a>`;
@@ -176,10 +178,25 @@
   function lessonRow(l, extra = '') {
     return `<li class="row"><a href="#/lesson/${l.id}"><span class="row-title">${esc(l.title)}</span><span class="row-sub">Day ${l.day} · ${esc(modById[l.module].short)}</span></a>${extra || chip(l.id)}</li>`;
   }
+  // each module gets its own accent colour (defined in style.css)
+  const modClass = id => 'mod-' + (modById[id] ? id : 'personal-finance');
+
+  // short lines of my own, one shown each day
+  const THOUGHTS = [
+    'Money is easier to handle when every rupee has a job.',
+    'A small amount saved every month beats a big amount saved someday.',
+    'If I can explain it in simple words, I really understand it.',
+    'Know what comes in, know what goes out, then decide where the rest goes.',
+    'Save first, spend what is left. Not the other way round.',
+    'Small habits, repeated for years, do more than one big decision.',
+    'Before buying something, ask: is this a need, or a want?'
+  ];
+  const dayNumber = () => { const [y, m, d] = today().split('-').map(Number); return Math.floor(Date.UTC(y, m - 1, d) / 86400000); };
+
   function moduleCard(m) {
     const ls = lessonsIn(m.id), done = ls.filter(l => isDone(l.id)).length;
     const pct = m.topics.length ? Math.round(done / m.topics.length * 100) : 0;
-    return `<a class="mcard" href="#/module/${m.id}">
+    return `<a class="mcard ${modClass(m.id)}" href="#/module/${m.id}">
       <div class="mcard-icon">${icon(m.id)}</div>
       <div class="mcard-body"><h3>${esc(m.title)}</h3><p>${esc(m.description)}</p>
       <div class="mcard-meta"><span>${ls.length} of ${m.topics.length} topics published</span><span>${done} done</span></div>${bar(pct)}</div></a>`;
@@ -276,13 +293,13 @@
         { k: 'needs', label: 'Needs (rent, groceries, bills, EMIs)', def: 28000, pre: '₹', step: 500 },
         { k: 'wants', label: 'Wants (eating out, shopping, trips)', def: 12000, pre: '₹', step: 500 }
       ], v => {
-        if (v.income <= 0) return '<p class="muted">Enter your monthly income to begin.</p>';
+        if (v.income <= 0) return '<p class="muted">Enter a monthly income to begin.</p>';
         const sav = v.income - v.needs - v.wants;
         const p = x => Math.round(x / v.income * 100);
         let msg;
-        if (sav < 0) msg = `<p class="msg bad">You are spending <b>${inr(-sav)}</b> more than you earn. That gap usually ends up on a credit card or a loan. Cut wants first.</p>`;
-        else if (p(sav) >= 20) msg = `<p class="msg good">You save <b>${p(sav)}%</b> of your income. That meets the 20% guideline.</p>`;
-        else msg = `<p class="msg warn">You save <b>${p(sav)}%</b>. To reach 20% you need to save <b>${inr(v.income * 0.2 - sav)}</b> more each month.</p>`;
+        if (sav < 0) msg = `<p class="msg bad">Spending is <b>${inr(-sav)}</b> more than income. That gap usually ends up on a credit card or a loan. Cut wants first.</p>`;
+        else if (p(sav) >= 20) msg = `<p class="msg good"><b>${p(sav)}%</b> of income is saved. That meets the 20% guideline.</p>`;
+        else msg = `<p class="msg warn"><b>${p(sav)}%</b> is saved. To reach 20% you need to save <b>${inr(v.income * 0.2 - sav)}</b> more each month.</p>`;
         const rows = [['Needs', v.needs, 50], ['Wants', v.wants, 30], ['Savings', Math.max(sav, 0), 20]];
         return donut([
           { label: 'Needs', value: v.needs, color: 'var(--c1)' },
@@ -631,14 +648,28 @@
     const next = lessons.find(l => !isDone(l.id));
     const due = revisionDue();
     const recent = lessons.slice().sort((a, b) => b.added.localeCompare(a.added) || b.day - a.day || b.order - a.order).slice(0, 5);
-    const hour = new Date().getHours();
-    const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
     const st = streak();
+    const thought = THOUGHTS[dayNumber() % THOUGHTS.length];
     const html = `
-      <section class="hero">
-        <div class="hero-text"><p class="eyebrow">${niceDate(today())}</p><h1>${hello}, ${esc(D.site.reader)}</h1><p class="lead">${esc(D.site.tagline)}</p>
-          <div class="hero-actions">${next ? `<a class="btn btn-primary" href="#/lesson/${next.id}">${statusOf(next.id) === 'progress' ? 'Continue' : 'Start'}: ${esc(next.title)}${icon('arrowR')}</a>` : '<span class="pill pill-accent">All caught up. New lessons come every day.</span>'}<a class="btn" href="#/daily">${icon('calendar')}Daily learning</a></div></div>
-        <div class="hero-ring">${ring(pct)}<span>Overall progress<br><b>${done} of ${lessons.length}</b> published lessons done</span></div>
+      <section class="hero intro">
+        <div class="intro-deco" aria-hidden="true"><span class="coin c-a">₹</span><span class="coin c-b">₹</span><span class="coin c-c">₹</span></div>
+        <div class="hero-text intro-main">
+          <div class="intro-id">
+            <div class="avatar" aria-hidden="true">ND</div>
+            <div class="intro-id-text"><p class="eyebrow">My finance notebook</p><h1>Hi, I’m Nishant<span class="name-full"> Dwivedi</span>.</h1><p class="tagline">Learning money, one topic a day.</p></div>
+          </div>
+          <p class="intro-copy">I work in semiconductor quality and reliability, mainly SSD and NAND reliability and qualification, and I want to grow into an industry expert in VLSI and reliability. Now I’m also learning finance, starting from the very basics. Whatever I learn, I write down here in simple words as my own notes, so that I understand it well, and so that anyone reading can understand it too.</p>
+          <div class="intro-links">
+            <a class="social" href="https://github.com/nishantdwivedi1998" target="_blank" rel="noopener">${icon('github')}GitHub</a>
+            <a class="social" href="https://www.linkedin.com/in/nishant-dwivedi-4a2036184" target="_blank" rel="noopener">${icon('linkedin')}LinkedIn</a>
+            <span class="intro-date">${icon('calendar')}${niceDate(today())}</span>
+          </div>
+          <div class="hero-actions">${next ? `<a class="btn btn-primary" href="#/lesson/${next.id}">${statusOf(next.id) === 'progress' ? 'Continue' : 'Start'}: ${esc(next.title)}${icon('arrowR')}</a>` : '<span class="pill pill-accent">All caught up. New lessons come every day.</span>'}<a class="btn" href="#/daily">${icon('calendar')}Daily learning</a></div>
+        </div>
+        <aside class="intro-side">
+          <div class="hero-ring">${ring(pct)}<span>Overall progress<br><b>${done} of ${lessons.length}</b> published lessons done</span></div>
+          <blockquote class="thought"><span class="thought-label">Thought for today</span><p>“${thought}”</p></blockquote>
+        </aside>
       </section>
       <section class="stats">
         <div class="stat">${icon('flame')}<b>${plural(st, 'day')}</b><span>Study streak</span></div>
@@ -687,7 +718,7 @@
         return l ? `<li class="topic live"><span class="topic-n">${n}</span><a href="#/lesson/${l.id}"><b>${esc(l.title)}</b><small>Day ${l.day} · ${l.level} · ${l.minutes} min</small></a>${chip(l.id)}</li>`
                  : `<li class="topic soon"><span class="topic-n">${n}</span><span><b>${esc(t)}</b><small>Not published yet</small></span><span class="chip">${icon('lock')}Coming soon</span></li>`;
       }).join('')}</ol></section>`).join('')}`;
-    return { title: m.title, html };
+    return { title: m.title, html, mod: m.id };
   }
 
   function pageLesson(id, params) {
@@ -711,7 +742,7 @@
       <nav class="pager">${prev ? `<a class="pager-link" href="#/lesson/${prev.id}">${icon('arrowL')}<span><small>Previous</small>${esc(prev.title)}</span></a>` : '<span></span>'}${next ? `<a class="pager-link next" href="#/lesson/${next.id}"><span><small>Next</small>${esc(next.title)}</span>${icon('arrowR')}</a>` : `<div class="pager-link next is-muted"><span><small>Next</small>New lessons are added daily</span></div>`}</nav>
     </article>`;
     return {
-      title: l.title,
+      title: l.title, mod: l.module,
       html,
       mount() {
         const art = $('.lesson', app);
@@ -976,6 +1007,7 @@
     }
     const y = window.scrollY;
     app.innerHTML = page.html;
+    app.className = page.mod ? modClass(page.mod) : '';
     document.title = page.title + ' · ' + D.site.title;
     if (page.mount) page.mount();
     setActiveNav(navKey);

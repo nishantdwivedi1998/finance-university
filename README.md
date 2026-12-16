@@ -1,8 +1,8 @@
 # Finance University
 
-My personal notes to learn finance from zero.
+Hi, I'm Nishant. I work in semiconductor quality and reliability, and I'm also learning finance from the very basics. This site is my finance notebook.
 
-I'm building this to learn finance properly, one small topic at a time. Every day I add a few new lessons, starting with personal finance basics and slowly moving to the stock market, accounting, economics and more advanced stuff. Each lesson has simple explanations, Indian examples with real calculations, a small quiz and some calculators to play with.
+I'm learning finance properly, one small topic at a time, and writing what I learn here in simple words so I understand it well. Every day I add a few new lessons, starting with personal finance basics and slowly moving to the stock market, accounting, economics and more advanced stuff. Each lesson has simple explanations, Indian examples with real calculations, a small quiz and some calculators to play with.
 
 Live site: https://nishantdwivedi1998.github.io/finance-university/
 
