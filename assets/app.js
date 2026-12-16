@@ -1,0 +1,1017 @@
+/* Finance University
+   Plain JavaScript, no libraries. Pages are drawn from window.FU_DATA (assets/data.js),
+   which build.py makes from the files in content/.
+   My progress, notes, bookmarks and quiz scores are kept in this browser (localStorage). */
+(() => {
+  'use strict';
+
+  const D = window.FU_DATA;
+  const app = document.getElementById('main');
+  if (!D || !app) return;
+
+  /* ---------- data ---------- */
+  const lessons = D.lessons.slice().sort((a, b) => a.day - b.day || a.order - b.order);
+  const byId = {};
+  lessons.forEach((l, i) => { l.index = i; byId[l.id] = l; });
+  const modules = D.modules;
+  const modById = {};
+  modules.forEach(m => { modById[m.id] = m; m.topics = m.chapters.flatMap(c => c.topics); });
+  const coverMap = {};
+  lessons.forEach(l => { coverMap[l.module + '|' + l.covers] = l; });
+  const topicLesson = (m, t) => coverMap[m.id + '|' + t] || null;
+  const lessonsIn = id => lessons.filter(l => l.module === id);
+
+  /* ---------- saved state ---------- */
+  const KEY = 'finance-university:v1';
+  const blank = () => ({
+    progress: {}, notes: {}, bookmarks: [], later: [], quiz: {}, time: {}, days: [],
+    revision: {}, journal: '', calc: {}, settings: { theme: 'auto', schedule: [1, 3, 7, 15, 30] }
+  });
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY)) || {};
+      const s = Object.assign(blank(), saved);
+      s.settings = Object.assign(blank().settings, saved.settings || {});
+      return s;
+    } catch (e) { return blank(); }
+  }
+  let S = load();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ } }
+
+  /* ---------- small helpers ---------- */
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const isoDay = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const today = () => isoDay(new Date());
+  const addDays = (iso, n) => { const [y, m, d] = iso.split('-').map(Number); const dt = new Date(y, m - 1, d); dt.setDate(dt.getDate() + n); return isoDay(dt); };
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const niceDate = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-').map(Number); return d + ' ' + MONTHS[m - 1] + ' ' + y; };
+  const inr = n => (n < 0 ? '−₹' : '₹') + Math.round(Math.abs(n)).toLocaleString('en-IN');
+  const one = x => String(Math.round(x * 10) / 10);
+  const inrShort = n => {
+    const a = Math.abs(n), sign = n < 0 ? '−' : '';
+    if (a >= 1e7) return sign + '₹' + one(a / 1e7) + ' Cr';
+    if (a >= 1e5) return sign + '₹' + one(a / 1e5) + ' L';
+    if (a >= 1e3) return sign + '₹' + one(a / 1e3) + 'K';
+    return sign + '₹' + Math.round(a);
+  };
+  const num = v => { const x = parseFloat(String(v).replace(/,/g, '')); return isFinite(x) ? x : 0; };
+  const fmtTime = sec => { const m = Math.round(sec / 60); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const uid = () => Math.random().toString(36).slice(2, 8);
+
+  /* ---------- icons ---------- */
+  const ICONS = {
+    home: 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    calendar: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
+    calc: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
+    note: 'M5 3h10l4 4v14H5zM14 3v5h5M9 13h6M9 17h6',
+    bookmark: 'M6 3h12v18l-6-4-6 4z',
+    quiz: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
+    chart: 'M4 20V10M10 20V4M16 20v-7M2 20h20',
+    book: 'M4 5a2 2 0 0 1 2-2h6v18H6a2 2 0 0 1-2-2zM12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6',
+    spark: 'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-5-5',
+    menu: 'M3 6h18M3 12h18M3 18h18',
+    moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+    sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+    check: 'M20 6L9 17l-5-5',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    flame: 'M12 3c.5 3.5 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5.5 1.5 1 2.5 2.5 2.5 4.5 1-2 1.2-5.5.5-9.5z',
+    arrowL: 'M15 18l-6-6 6-6',
+    arrowR: 'M9 18l6-6-6-6',
+    lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
+    refresh: 'M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.2L3 16M3 21v-5h5',
+    'personal-finance': 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M17 14h.01',
+    'stock-market': 'M3 17l6-6 4 4 8-8M15 7h6v6',
+    'corporate-finance': 'M4 21V5l8-3v19M12 9h8v12M8 8h.01M8 12h.01M8 16h.01M16 13h.01M16 17h.01M2 21h20',
+    accounting: 'M5 3h14v18H5zM9 7h6M9 11h6M9 15h3',
+    'economics-banking': 'M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 21h18',
+    'advanced-finance': 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z'
+  };
+  const icon = (name, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name] || ''}"/></svg>`;
+
+  /* ---------- progress logic ---------- */
+  const statusOf = id => (S.progress[id] && S.progress[id].status) || 'new';
+  const isDone = id => statusOf(id) === 'done';
+  function markDay() { const t = today(); if (!S.days.includes(t)) S.days.push(t); }
+  function setStatus(id, status) {
+    const p = S.progress[id] || {};
+    p.status = status;
+    if (!p.started) p.started = today();
+    if (status === 'done') {
+      p.done = today();
+      if (!S.revision[id]) S.revision[id] = { stage: 0, due: addDays(today(), S.settings.schedule[0] || 1) };
+    } else {
+      delete p.done;
+      delete S.revision[id];
+    }
+    S.progress[id] = p;
+    markDay();
+    save();
+  }
+  function toggleList(name, id) {
+    const list = S[name], i = list.indexOf(id);
+    if (i >= 0) list.splice(i, 1); else list.push(id);
+    save();
+  }
+  function streak() {
+    const set = new Set(S.days);
+    let d = today(), n = 0;
+    if (!set.has(d)) d = addDays(d, -1);
+    while (set.has(d)) { n++; d = addDays(d, -1); }
+    return n;
+  }
+  const totalTime = () => Object.values(S.time).reduce((a, b) => a + b, 0);
+  const revisionDue = () => Object.keys(S.revision).filter(id => byId[id] && S.revision[id].due && S.revision[id].due <= today());
+  function markRevised(id) {
+    const r = S.revision[id];
+    if (!r) return;
+    const sch = S.settings.schedule;
+    r.stage += 1;
+    r.last = today();
+    r.due = r.stage < sch.length ? addDays(today(), sch[r.stage]) : null;
+    markDay();
+    save();
+  }
+  function upcomingTopics(n) {
+    const out = [];
+    for (const m of modules) for (const t of m.topics) {
+      if (!topicLesson(m, t)) out.push({ module: m, topic: t });
+      if (out.length >= n) return out;
+    }
+    return out;
+  }
+  function quizPct(id) { const q = S.quiz[id]; return q ? Math.round(q.best / q.total * 100) : null; }
+
+  /* ---------- theme ---------- */
+  function applyTheme() {
+    const t = S.settings.theme;
+    const dark = t === 'dark' || (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    $('#theme-btn').innerHTML = icon(dark ? 'sun' : 'moon');
+  }
+
+  /* ---------- shared bits of UI ---------- */
+  const bar = pct => `<div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${Math.max(0, Math.min(100, pct))}%"></span></div>`;
+  function ring(pct, size = 120) {
+    const r = 50, c = 2 * Math.PI * r, len = c * pct / 100;
+    return `<svg class="ring" viewBox="0 0 120 120" width="${size}" height="${size}" role="img" aria-label="${pct} percent done"><circle cx="60" cy="60" r="${r}" class="ring-bg"/>${pct > 0 ? '<circle cx="60" cy="60" r="' + r + '" class="ring-fg" stroke-dasharray="' + len + ' ' + c + '" transform="rotate(-90 60 60)"/>' : ''}<text x="60" y="66" text-anchor="middle">${pct}%</text></svg>`;
+  }
+  function chip(id) {
+    const st = statusOf(id);
+    if (st === 'done') return `<span class="chip chip-done">${icon('check')}Done</span>`;
+    if (st === 'progress') return '<span class="chip chip-prog">In progress</span>';
+    return '<span class="chip">New</span>';
+  }
+  function lessonCard(l) {
+    return `<a class="lcard" href="#/lesson/${l.id}">
+      <div class="lcard-top"><span class="lcard-day">Day ${l.day} · Lesson ${l.order}</span>${chip(l.id)}</div>
+      <h3>${esc(l.title)}</h3><p>${esc(l.summary)}</p>
+      <div class="lcard-meta"><span>${l.level}</span><span>${l.minutes} min</span><span>${l.quiz.length} quiz questions</span></div></a>`;
+  }
+  function lessonRow(l, extra = '') {
+    return `<li class="row"><a href="#/lesson/${l.id}"><span class="row-title">${esc(l.title)}</span><span class="row-sub">Day ${l.day} · ${esc(modById[l.module].short)}</span></a>${extra || chip(l.id)}</li>`;
+  }
+  function moduleCard(m) {
+    const ls = lessonsIn(m.id), done = ls.filter(l => isDone(l.id)).length;
+    const pct = m.topics.length ? Math.round(done / m.topics.length * 100) : 0;
+    return `<a class="mcard" href="#/module/${m.id}">
+      <div class="mcard-icon">${icon(m.id)}</div>
+      <div class="mcard-body"><h3>${esc(m.title)}</h3><p>${esc(m.description)}</p>
+      <div class="mcard-meta"><span>${ls.length} of ${m.topics.length} topics published</span><span>${done} done</span></div>${bar(pct)}</div></a>`;
+  }
+  const emptyState = (title, text) => `<div class="empty"><b>${title}</b><p>${text}</p></div>`;
+  function bindNote(el, onSave) {
+    let t;
+    el.addEventListener('input', () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        onSave(el.value);
+        save();
+        const msg = el.parentElement.querySelector('.saved-msg');
+        if (msg) { msg.textContent = 'Saved ✓'; setTimeout(() => { msg.textContent = 'Saved in this browser'; }, 1500); }
+      }, 400);
+    });
+  }
+
+  /* ---------- charts (hand-made SVG) ---------- */
+  function donut(parts) {
+    const total = parts.reduce((a, p) => a + Math.max(p.value, 0), 0) || 1;
+    const r = 70, c = 2 * Math.PI * r;
+    let off = 0;
+    const arcs = parts.map(p => {
+      const len = Math.max(p.value, 0) / total * c;
+      const s = `<circle r="${r}" cx="90" cy="90" fill="none" style="stroke:${p.color}" stroke-width="28" stroke-dasharray="${len} ${c - len}" stroke-dashoffset="${-off}" transform="rotate(-90 90 90)"><title>${esc(p.label)}</title></circle>`;
+      off += len;
+      return s;
+    }).join('');
+    return `<div class="donut-wrap"><svg viewBox="0 0 180 180" class="donut" role="img" aria-label="Split chart"><circle r="70" cx="90" cy="90" fill="none" stroke-width="28" class="donut-bg"/>${arcs}</svg>
+      <ul class="legend">${parts.map(p => `<li><i style="background:${p.color}"></i><span>${esc(p.label)}</span><b>${inr(p.value)}</b><em>${Math.round(Math.max(p.value, 0) / total * 100)}%</em></li>`).join('')}</ul></div>`;
+  }
+  function lineChart(series, labels, opts = {}) {
+    const W = 600, H = 260, L = 64, Rp = 16, T = 14, B = 34;
+    const all = series.flatMap(s => s.data);
+    const max = Math.max(...all, 1) * 1.08, min = 0;
+    const fmt = opts.fmt || inrShort;
+    const x = i => L + (labels.length <= 1 ? 0 : i * (W - L - Rp) / (labels.length - 1));
+    const y = v => T + (H - T - B) * (1 - (v - min) / ((max - min) || 1));
+    let grid = '';
+    for (let k = 0; k <= 4; k++) {
+      const v = min + (max - min) * k / 4;
+      grid += `<line x1="${L}" x2="${W - Rp}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" class="axis">${fmt(v)}</text>`;
+    }
+    const step = Math.max(1, Math.ceil(labels.length / 8));
+    const xl = labels.map((lab, i) => (i % step === 0 || i === labels.length - 1) ? `<text x="${x(i)}" y="${H - 12}" text-anchor="middle" class="axis">${esc(lab)}</text>` : '').join('');
+    const lines = series.map(s => {
+      const d = s.data.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1)).join('');
+      const last = s.data.length - 1;
+      return `<path d="${d}" fill="none" style="stroke:${s.color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" ${opts.animate ? 'pathLength="1" class="draw"' : ''}/><circle cx="${x(last)}" cy="${y(s.data[last])}" r="4.5" style="fill:${s.color}"/>`;
+    }).join('');
+    return `<figure class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opts.label || 'Line chart')}">${grid}${xl}${lines}</svg>
+      <figcaption class="legend inline">${series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('')}${opts.caption ? '<span class="muted">' + esc(opts.caption) + '</span>' : ''}</figcaption></figure>`;
+  }
+  function hbars(rows) {
+    const max = Math.max(...rows.map(r => Math.abs(r.value)), 1);
+    return `<div class="hbars">${rows.map(r => `<div class="hbar"><span class="hbar-label">${esc(r.label)}</span><div class="hbar-track"><span style="width:${Math.abs(r.value) / max * 100}%;background:${r.color}"></span></div><b>${inr(r.value)}</b></div>`).join('')}</div>`;
+  }
+
+  /* ---------- calculators ---------- */
+  function simpleCalc(el, key, fields, compute) {
+    const saved = S.calc[key] || {};
+    const field = f => {
+      const val = saved[f.k] != null ? saved[f.k] : f.def;
+      if (f.options) return `<label class="field"><span>${f.label}</span><select name="${f.k}">${f.options.map(o => `<option value="${o[0]}" ${String(o[0]) === String(val) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>`;
+      return `<label class="field"><span>${f.label}</span><div class="input-wrap">${f.pre ? '<i>' + f.pre + '</i>' : ''}<input type="number" inputmode="decimal" min="${f.min != null ? f.min : 0}" ${f.max != null ? 'max="' + f.max + '"' : ''} step="${f.step || 1}" name="${f.k}" value="${val}">${f.post ? '<i>' + f.post + '</i>' : ''}</div></label>`;
+    };
+    el.innerHTML = `<div class="calc"><div class="calc-form">${fields.map(field).join('')}<button type="button" class="link-btn calc-reset">${icon('refresh')}Reset to example</button></div><div class="calc-out" aria-live="polite"></div></div>`;
+    const out = $('.calc-out', el);
+    const run = () => {
+      const v = {};
+      fields.forEach(f => { const inp = el.querySelector('[name="' + f.k + '"]'); v[f.k] = f.options ? inp.value : num(inp.value); });
+      S.calc[key] = v;
+      save();
+      out.innerHTML = compute(v);
+    };
+    el.addEventListener('input', run);
+    el.addEventListener('change', run);
+    $('.calc-reset', el).addEventListener('click', () => {
+      fields.forEach(f => { el.querySelector('[name="' + f.k + '"]').value = f.def; });
+      run();
+    });
+    run();
+  }
+  const statBox = (label, value, cls = '') => `<div class="stat-box ${cls}"><span>${label}</span><b>${value}</b></div>`;
+
+  const CALCS = {
+    'budget': {
+      title: 'Monthly Budget (50/30/20)',
+      blurb: 'Enter what comes in and what goes out in a month. See how it splits into needs, wants and savings, and compare it with the 50/30/20 guideline.',
+      lesson: 'income-expenses-savings-investments',
+      render: el => simpleCalc(el, 'budget', [
+        { k: 'income', label: 'Monthly in-hand income', def: 60000, pre: '₹', step: 500 },
+        { k: 'needs', label: 'Needs (rent, groceries, bills, EMIs)', def: 28000, pre: '₹', step: 500 },
+        { k: 'wants', label: 'Wants (eating out, shopping, trips)', def: 12000, pre: '₹', step: 500 }
+      ], v => {
+        if (v.income <= 0) return '<p class="muted">Enter your monthly income to begin.</p>';
+        const sav = v.income - v.needs - v.wants;
+        const p = x => Math.round(x / v.income * 100);
+        let msg;
+        if (sav < 0) msg = `<p class="msg bad">You are spending <b>${inr(-sav)}</b> more than you earn. That gap usually ends up on a credit card or a loan. Cut wants first.</p>`;
+        else if (p(sav) >= 20) msg = `<p class="msg good">You save <b>${p(sav)}%</b> of your income. That meets the 20% guideline.</p>`;
+        else msg = `<p class="msg warn">You save <b>${p(sav)}%</b>. To reach 20% you need to save <b>${inr(v.income * 0.2 - sav)}</b> more each month.</p>`;
+        const rows = [['Needs', v.needs, 50], ['Wants', v.wants, 30], ['Savings', Math.max(sav, 0), 20]];
+        return donut([
+          { label: 'Needs', value: v.needs, color: 'var(--c1)' },
+          { label: 'Wants', value: v.wants, color: 'var(--c2)' },
+          { label: 'Savings', value: Math.max(sav, 0), color: 'var(--c3)' }
+        ]) + msg + `<div class="table-wrap"><table><thead><tr><th></th><th>Mine</th><th>Share</th><th>50/30/20 guide</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${inr(r[1])}</td><td>${p(r[1])}%</td><td>${r[0] === 'Savings' ? 'at least ' : 'up to '}${inr(v.income * r[2] / 100)} (${r[2]}%)</td></tr>`).join('')}</tbody></table></div>
+        <div class="formula-mini">Savings = Income − Needs − Wants = ${inr(v.income)} − ${inr(v.needs)} − ${inr(v.wants)} = <b>${inr(sav)}</b><br>Savings rate = Savings ÷ Income × 100 = <b>${p(sav)}%</b></div>`;
+      })
+    },
+    'savings-goal': {
+      title: 'Savings Goal',
+      blurb: 'How long will it take to save for something, and how much should I put aside each month to get there on time?',
+      lesson: 'introduction-to-financial-planning',
+      render: el => simpleCalc(el, 'savings-goal', [
+        { k: 'goal', label: 'Goal amount', def: 120000, pre: '₹', step: 1000 },
+        { k: 'saved', label: 'Already saved', def: 20000, pre: '₹', step: 1000 },
+        { k: 'monthly', label: 'I can save each month', def: 5000, pre: '₹', step: 500 },
+        { k: 'months', label: 'I want it in', def: 18, post: 'months', step: 1, min: 1 }
+      ], v => {
+        const left = Math.max(v.goal - v.saved, 0);
+        const pct = v.goal > 0 ? Math.min(100, Math.round(v.saved / v.goal * 100)) : 0;
+        const months = v.monthly > 0 ? Math.ceil(left / v.monthly) : null;
+        const need = v.months > 0 ? left / v.months : 0;
+        const yrs = m => m >= 12 ? Math.floor(m / 12) + ' yr ' + (m % 12) + ' mo' : m + ' months';
+        return `<div class="stat-row">${statBox('Still to save', inr(left))}${statBox('Time at my pace', months == null ? '—' : yrs(months), 'accent')}${statBox('Needed per month for my date', inr(need))}</div>
+          <p class="small muted">Already saved: ${pct}% of the goal</p>${bar(pct)}
+          ${left === 0 ? '<p class="msg good">Goal already reached. Nice.</p>' : months != null && months <= v.months ? `<p class="msg good">At ${inr(v.monthly)} a month I reach the goal in ${yrs(months)}, which is within my ${v.months}-month target.</p>` : `<p class="msg warn">At ${inr(v.monthly)} a month it takes longer than ${v.months} months. I would need ${inr(need)} a month, or a later date, or a smaller goal.</p>`}
+          <div class="formula-mini">Months needed = (Goal − Already saved) ÷ Monthly saving = ${inr(left)} ÷ ${inr(v.monthly)} = <b>${months == null ? '—' : months}</b> (rounded up)<br>Monthly saving needed = ${inr(left)} ÷ ${v.months} = <b>${inr(need)}</b></div>
+          <p class="small muted">This ignores interest. If the money earns interest while I save, I get there a little sooner.</p>`;
+      })
+    },
+    'interest': {
+      title: 'Simple vs Compound Interest',
+      blurb: 'Put in an amount, a yearly rate and a number of years. See how simple interest and compound interest grow differently over time.',
+      lesson: 'income-expenses-savings-investments',
+      render: el => simpleCalc(el, 'interest', [
+        { k: 'p', label: 'Amount (principal)', def: 100000, pre: '₹', step: 1000 },
+        { k: 'r', label: 'Interest rate per year', def: 8, post: '%', step: 0.1, max: 50 },
+        { k: 't', label: 'Time', def: 10, post: 'years', step: 1, min: 1, max: 50 },
+        { k: 'n', label: 'Compounding', def: '1', options: [['1', 'Once a year'], ['2', 'Every 6 months'], ['4', 'Every 3 months'], ['12', 'Every month']] }
+      ], v => {
+        const P = Math.max(v.p, 0), r = Math.max(v.r, 0) / 100, t = Math.min(Math.max(Math.round(v.t), 1), 50), n = Number(v.n) || 1;
+        const si = y => P + P * r * y;
+        const ci = y => P * Math.pow(1 + r / n, n * y);
+        const years = Array.from({ length: t + 1 }, (_, i) => i);
+        const SI = si(t), CI = ci(t);
+        const nLabel = { 1: 'once a year', 2: 'twice a year', 4: '4 times a year', 12: '12 times a year' }[n];
+        return `<div class="stat-row">${statBox('Simple interest total', inr(SI))}${statBox('Compound interest total', inr(CI), 'accent')}${statBox('Extra from compounding', inr(CI - SI))}</div>
+          ${lineChart([{ name: 'Compound interest', color: 'var(--c1)', data: years.map(ci) }, { name: 'Simple interest', color: 'var(--c2)', data: years.map(si) }], years.map(y => 'Yr ' + y), { label: 'Growth over the years' })}
+          <div class="formula-mini"><b>Simple interest:</b> Interest = P × R × T ÷ 100 = ${inr(P)} × ${v.r} × ${t} ÷ 100 = ${inr(SI - P)}. Total = <b>${inr(SI)}</b><br>
+          <b>Compound interest:</b> A = P × (1 + R/n)<sup>n×T</sup> = ${inr(P)} × (1 + ${v.r}% ÷ ${n})<sup>${n}×${t}</sup> = <b>${inr(CI)}</b> (interest added ${nLabel})</div>
+          <details class="yearly"><summary>Year-by-year table</summary><div class="table-wrap"><table><thead><tr><th>Year</th><th>Simple</th><th>Compound</th><th>Gap</th></tr></thead><tbody>${years.map(y => `<tr><td>${y}</td><td>${inr(si(y))}</td><td>${inr(ci(y))}</td><td>${inr(ci(y) - si(y))}</td></tr>`).join('')}</tbody></table></div></details>
+          <p class="small muted">The rate is just an example. Real rates change over time and depend on the product.</p>`;
+      })
+    },
+    'net-worth': {
+      title: 'Net Worth',
+      blurb: 'List what I own and what I owe. Net worth is simply the difference.',
+      lesson: 'assets-vs-liabilities',
+      render: el => {
+        const def = {
+          assets: [['Bank savings', 150000], ['Fixed deposit', 200000], ['Mutual funds', 120000], ['Gold', 80000], ['Car (value today)', 400000]],
+          liabs: [['Car loan left to pay', 250000], ['Credit card bill', 30000], ['Education loan left', 170000]]
+        };
+        let st = S.calc['net-worth'] && S.calc['net-worth'].assets ? S.calc['net-worth'] : JSON.parse(JSON.stringify(def));
+        const list = (kind, title) => `<div class="nw-list"><h4>${title}</h4>${st[kind].map((r, i) => `<div class="nw-row"><input type="text" aria-label="Name" data-k="${kind}" data-i="${i}" data-f="0" value="${esc(r[0])}"><div class="input-wrap"><i>₹</i><input type="number" inputmode="decimal" min="0" step="1000" aria-label="Amount" data-k="${kind}" data-i="${i}" data-f="1" value="${r[1]}"></div><button type="button" class="icon-btn sm" data-del="${kind}" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}<button type="button" class="link-btn" data-add="${kind}">+ Add a row</button></div>`;
+        const draw = () => {
+          el.innerHTML = `<div class="calc"><div class="calc-form nw">${list('assets', 'What I own (assets)')}${list('liabs', 'What I owe (liabilities)')}<button type="button" class="link-btn calc-reset">${icon('refresh')}Reset to example</button></div><div class="calc-out" aria-live="polite"></div></div>`;
+          out();
+        };
+        const out = () => {
+          const A = st.assets.reduce((a, r) => a + num(r[1]), 0), L = st.liabs.reduce((a, r) => a + num(r[1]), 0), NW = A - L;
+          S.calc['net-worth'] = st;
+          save();
+          $('.calc-out', el).innerHTML = `<div class="stat-row">${statBox('Total assets', inr(A))}${statBox('Total liabilities', inr(L))}${statBox('Net worth', inr(NW), NW >= 0 ? 'accent' : 'bad')}</div>
+            ${hbars([{ label: 'Assets', value: A, color: 'var(--c1)' }, { label: 'Liabilities', value: L, color: 'var(--c4)' }, { label: 'Net worth', value: NW, color: 'var(--c3)' }])}
+            <div class="formula-mini">Net worth = Assets − Liabilities = ${inr(A)} − ${inr(L)} = <b>${inr(NW)}</b>${A > 0 ? '<br>Debt-to-asset ratio = Liabilities ÷ Assets = <b>' + Math.round(L / A * 100) + '%</b> (lower is safer)' : ''}</div>
+            <p class="small muted">Value things at what they would sell for today, not what I paid for them.</p>`;
+        };
+        el.addEventListener('input', e => {
+          const t = e.target;
+          if (!t.dataset.k) return;
+          st[t.dataset.k][+t.dataset.i][+t.dataset.f] = t.dataset.f === '1' ? num(t.value) : t.value;
+          out();
+        });
+        el.addEventListener('click', e => {
+          const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]');
+          if (add) { st[add.dataset.add].push(['', 0]); draw(); }
+          else if (del) { st[del.dataset.del].splice(+del.dataset.i, 1); draw(); }
+          else if (e.target.closest('.calc-reset')) { st = JSON.parse(JSON.stringify(def)); draw(); }
+        });
+        draw();
+      }
+    }
+  };
+  const COMING_CALCS = ['Emergency Fund', 'SIP', 'Lumpsum', 'EMI', 'Loan Interest', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
+
+  /* ---------- diagrams ---------- */
+  function pickList(el, items, render) {
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-pick]');
+      if (!b) return;
+      $$('[data-pick]', el).forEach(x => x.classList.toggle('active', x === b));
+      render(items[+b.dataset.pick]);
+    });
+    const first = $('[data-pick]', el);
+    if (first) { first.classList.add('active'); render(items[0]); }
+  }
+
+  const DIAGRAMS = {
+    'finance-branches': el => {
+      const items = [
+        ['Personal finance', 'Me and my family', 'Getting a salary, paying rent, saving for a bike, buying health insurance, investing for retirement. Every money decision a person or a household makes.'],
+        ['Corporate finance', 'Companies', 'A company like Tata Motors deciding whether to build a new plant, and whether to pay for it with a bank loan, with profits it already kept, or by selling new shares.'],
+        ['Public finance', 'Governments', 'The government collecting taxes like GST and income tax, and spending on roads, railways, schools, hospitals and defence. Also borrowing when taxes are not enough.']
+      ];
+      el.innerHTML = `<div class="dg-tree"><div class="dg-root"><b>Finance</b><small>how money is earned, kept, grown, borrowed and spent</small></div><div class="dg-stem"></div>
+        <div class="dg-branches">${items.map((it, i) => `<button type="button" class="dg-node" data-pick="${i}"><b>${it[0]}</b><span>${it[1]}</span></button>`).join('')}</div>
+        <div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a branch to see an example.</p></div>`;
+      pickList(el, items, it => { $('.dg-detail', el).innerHTML = `<b>${it[0]}:</b> ${it[2]}`; });
+    },
+
+    'barter-vs-money': el => {
+      const views = {
+        barter: [['Ramesh grows rice and needs shoes.', ''], ['He goes to Suresh, the cobbler.', ''], ['But Suresh does not want rice. He wants milk.', 'bad'], ['Ramesh has to find someone who has milk and wants rice. The trade may never happen.', 'bad']],
+        money: [['Ramesh sells his rice to Geeta for ₹2,000.', 'good'], ['He walks to Suresh and pays ₹800 for shoes.', 'good'], ['Suresh uses the ₹800 to buy milk from Geeta.', 'good'], ['Everyone gets what they need. Money did the matching.', 'good']]
+      };
+      el.innerHTML = `<div class="dg-switch"><div class="seg" role="tablist"><button type="button" class="active" data-v="barter">Barter (no money)</button><button type="button" data-v="money">With money</button></div><ol class="dg-steps"></ol></div>`;
+      const show = v => {
+        $$('.seg button', el).forEach(b => b.classList.toggle('active', b.dataset.v === v));
+        $('.dg-steps', el).innerHTML = views[v].map((s, i) => `<li class="${s[1]}" style="animation-delay:${i * 0.12}s"><span class="dg-num">${s[1] === 'bad' ? '✗' : s[1] === 'good' ? '✓' : i + 1}</span>${s[0]}</li>`).join('');
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); });
+      show('barter');
+    },
+
+    'money-functions': el => {
+      const items = [
+        ['Medium of exchange', 'I give money and get things. No need to swap rice for shoes.', 'Paying ₹40 for a cup of tea by UPI.'],
+        ['Unit of account', 'Everything gets a price in the same unit, so I can compare.', 'A phone at ₹15,000 and a bicycle at ₹7,500. I instantly know the phone costs twice as much.'],
+        ['Store of value', 'I can keep money today and use it later.', 'Saving ₹2,000 this month to spend during Diwali.'],
+        ['Standard of deferred payment', 'Money lets people agree on payments in the future.', 'Taking a loan today and paying it back as a fixed EMI every month.']
+      ];
+      el.innerHTML = `<div class="flip-grid">${items.map(it => `<button type="button" class="flip"><span class="flip-front"><b>${it[0]}</b><small>Tap to see what it means</small></span><span class="flip-back"><b>${it[0]}</b>${it[1]}<em>Example: ${it[2]}</em></span></button>`).join('')}</div>`;
+      el.addEventListener('click', e => { const f = e.target.closest('.flip'); if (f) f.classList.toggle('flipped'); });
+    },
+
+    'value-over-time': el => {
+      const saved = S.calc['value-over-time'] || { years: 10, rate: 6 };
+      el.innerHTML = `<div class="dg-controls"><label class="field"><span>Years from now: <b class="yv">${saved.years}</b></span><input type="range" min="0" max="30" value="${saved.years}" name="years"></label>
+        <label class="field"><span>Price rise per year (example)</span><div class="input-wrap"><input type="number" min="0" max="20" step="0.5" value="${saved.rate}" name="rate"><i>%</i></div></label></div><div class="dg-out" aria-live="polite"></div>`;
+      const run = () => {
+        const years = +$('[name=years]', el).value, rate = Math.max(0, num($('[name=rate]', el).value));
+        S.calc['value-over-time'] = { years, rate };
+        save();
+        $('.yv', el).textContent = years;
+        const f = Math.pow(1 + rate / 100, years);
+        const ys = Array.from({ length: years + 1 }, (_, i) => i);
+        $('.dg-out', el).innerHTML = `<div class="stat-row">${statBox('Things that cost ₹100 today will cost', inr(100 * f), 'accent')}${statBox('₹100 kept in a drawer will buy only', inr(100 / f) + ' of today’s things', 'bad')}</div>
+          ${years > 0 ? lineChart([{ name: 'Price of a ₹100 basket', color: 'var(--c4)', data: ys.map(y => 100 * Math.pow(1 + rate / 100, y)) }, { name: 'What ₹100 can buy', color: 'var(--c1)', data: ys.map(y => 100 / Math.pow(1 + rate / 100, y)) }], ys.map(y => 'Yr ' + y), { fmt: v => '₹' + Math.round(v) }) : ''}
+          <div class="formula-mini">Future price = ₹100 × (1 + ${rate}%)<sup>${years}</sup> = <b>${inr(100 * f)}</b><br>Buying power = ₹100 ÷ (1 + ${rate}%)<sup>${years}</sup> = <b>${inr(100 / f)}</b></div>`;
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'pf-pillars': el => {
+      const items = [
+        ['Earn', 'Bring money in.', 'Salary, a side business, freelancing, rent, interest. Growing skills is the biggest lever early in life.'],
+        ['Spend', 'Spend on purpose.', 'Know where every rupee goes. Needs first, wants within a limit.'],
+        ['Save', 'Keep some aside.', 'Save first, then spend the rest. Build an emergency fund before anything else.'],
+        ['Invest', 'Make savings grow.', 'Put money in things that can grow faster than prices rise, like FDs, PPF, mutual funds or shares, each with its own risk.'],
+        ['Protect', 'Guard against shocks.', 'Health insurance, term life insurance if someone depends on me, and an emergency fund. One hospital bill should not wipe out years of savings.'],
+        ['Plan', 'Point it all at goals.', 'Decide what the money is for: a bike, a house, parents’ care, retirement. Then work backwards.']
+      ];
+      el.innerHTML = `<div class="pillars">${items.map((it, i) => `<button type="button" class="pillar" data-pick="${i}"><span class="pillar-n">${i + 1}</span><b>${it[0]}</b><small>${it[1]}</small></button>`).join('')}</div><div class="dg-detail" aria-live="polite"></div>`;
+      pickList(el, items, it => { $('.dg-detail', el).innerHTML = `<b>${it[0]}:</b> ${it[2]}`; });
+    },
+
+    'money-flow': el => {
+      const id = uid();
+      const saved = S.calc['money-flow'] || { income: 60000, exp: 60, sav: 15 };
+      el.innerHTML = `<div class="flow">
+        <svg viewBox="0 0 520 300" class="flow-svg" role="img" aria-label="Income flowing into expenses, savings and investments">
+          <defs>${['a', 'b', 'c'].map((k, i) => `<path id="fp-${id}-${k}" d="M170,150 C300,150 300,${50 + i * 100} 360,${50 + i * 100}"/>`).join('')}</defs>
+          ${['a', 'b', 'c'].map((k, i) => `<use href="#fp-${id}-${k}" class="flow-pipe p${i}"/>`).join('')}
+          <g class="flow-dots"></g>
+          <rect x="20" y="110" width="150" height="80" rx="14" class="flow-box src"/><text x="95" y="143" text-anchor="middle" class="flow-t">Income</text><text x="95" y="167" text-anchor="middle" class="flow-v" data-o="inc"></text>
+          ${['Expenses', 'Savings', 'Investments'].map((t, i) => `<rect x="360" y="${15 + i * 100}" width="145" height="70" rx="14" class="flow-box b${i}"/><text x="432" y="${44 + i * 100}" text-anchor="middle" class="flow-t">${t}</text><text x="432" y="${67 + i * 100}" text-anchor="middle" class="flow-v" data-o="${i}"></text>`).join('')}
+        </svg>
+        <div class="dg-controls three">
+          <label class="field"><span>Monthly income</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="income" value="${saved.income}"></div></label>
+          <label class="field"><span>Spent: <b class="ev"></b>%</span><input type="range" min="0" max="100" name="exp" value="${saved.exp}"></label>
+          <label class="field"><span>Kept as savings: <b class="sv"></b>%</span><input type="range" min="0" max="100" name="sav" value="${saved.sav}"></label>
+        </div><p class="small muted flow-note"></p></div>`;
+      const dots = $('.flow-dots', el);
+      const run = () => {
+        const income = Math.max(0, num($('[name=income]', el).value));
+        let exp = +$('[name=exp]', el).value, sav = +$('[name=sav]', el).value;
+        if (exp + sav > 100) { sav = 100 - exp; $('[name=sav]', el).value = sav; }
+        const inv = 100 - exp - sav;
+        S.calc['money-flow'] = { income, exp, sav };
+        save();
+        $('.ev', el).textContent = exp;
+        $('.sv', el).textContent = sav;
+        $('[data-o=inc]', el).textContent = inr(income);
+        [exp, sav, inv].forEach((p, i) => { $('[data-o="' + i + '"]', el).textContent = inr(income * p / 100) + ' · ' + p + '%'; $('.flow-pipe.p' + i, el).style.strokeWidth = 2 + p / 4; });
+        let html = '';
+        ['a', 'b', 'c'].forEach((k, i) => {
+          const p = [exp, sav, inv][i], count = Math.round(p / 12.5);
+          for (let j = 0; j < count; j++) html += `<circle r="4" class="flow-dot d${i}"><animateMotion dur="2.4s" begin="${(j * 2.4 / Math.max(count, 1)).toFixed(2)}s" repeatCount="indefinite"><mpath href="#fp-${id}-${k}"/></animateMotion></circle>`;
+        });
+        dots.innerHTML = html;
+        $('.flow-note', el).textContent = 'Investments get whatever is left: ' + inv + '%. Move the sliders to see the money take a different path.';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'asset-sorter': el => {
+      const items = [
+        ['Money in my savings account', 'asset', 'It is money I own and can use any time.'],
+        ['Home loan I am paying back', 'liability', 'It is money I owe the bank. Each EMI reduces it.'],
+        ['Mutual fund units I hold', 'asset', 'I own them and can sell them for money.'],
+        ['Credit card bill due this month', 'liability', 'It is money I owe and must pay soon.'],
+        ['Gold jewellery at home', 'asset', 'It has value and can be sold, though selling may not be quick.'],
+        ['₹5,000 a friend borrowed from me', 'asset', 'Someone owes it to me, so for me it is an asset (as long as they pay back).'],
+        ['Education loan', 'liability', 'Money owed to the bank. It may be a useful loan, but it is still a liability.'],
+        ['A fixed deposit', 'asset', 'Money I own that is locked for a time and earns interest.']
+      ];
+      let answers = {};
+      const draw = () => {
+        const done = Object.keys(answers).length, right = items.filter((it, i) => answers[i] === it[1]).length;
+        el.innerHTML = `<div class="sorter"><p class="dg-hint">Is each one an asset or a liability for me? Tap to answer.</p>${items.map((it, i) => {
+          const a = answers[i], ok = a === it[1];
+          return `<div class="sort-row ${a ? (ok ? 'right' : 'wrong') : ''}"><span class="sort-item">${esc(it[0])}</span><div class="sort-btns"><button type="button" data-i="${i}" data-a="asset" ${a ? 'disabled' : ''} class="${a === 'asset' ? 'picked' : ''}">Asset</button><button type="button" data-i="${i}" data-a="liability" ${a ? 'disabled' : ''} class="${a === 'liability' ? 'picked' : ''}">Liability</button></div>${a ? `<p class="sort-why">${ok ? '✓ Right.' : '✗ It is a ' + it[1] + '.'} ${esc(it[2])}</p>` : ''}</div>`;
+        }).join('')}
+        ${done === items.length ? `<div class="quiz-result">I got <b>${right}/${items.length}</b> right. <button type="button" class="btn sm" data-reset>Try again</button></div>` : `<p class="small muted">${done}/${items.length} sorted</p>`}</div>`;
+      };
+      el.addEventListener('click', e => {
+        const b = e.target.closest('[data-a]');
+        if (b) { answers[b.dataset.i] = b.dataset.a; draw(); }
+        else if (e.target.closest('[data-reset]')) { answers = {}; draw(); }
+      });
+      draw();
+    },
+
+    'planning-cycle': el => {
+      const steps = [
+        ['Know where I stand', 'Write down income, monthly expenses, savings, loans and net worth. A plan needs a starting point.'],
+        ['Set clear goals', 'Each goal gets an amount and a date. “Save ₹1,20,000 for a bike by March 2028” is a goal. “Save more” is not.'],
+        ['Make a budget', 'Decide how income splits into needs, wants and savings every month.'],
+        ['Build safety first', 'Emergency fund, health insurance, and term life insurance if someone depends on me. Clear costly debt like credit card dues.'],
+        ['Save and invest', 'Match each goal with a suitable place for the money. Short-term goals need safety. Long-term goals can take more risk for more growth.'],
+        ['Review and adjust', 'Check once every few months and after big life events like a new job, marriage or a child. Then go round the cycle again.']
+      ];
+      const cx = 160, cy = 160, R = 118;
+      const pos = i => { const a = -Math.PI / 2 + i * 2 * Math.PI / steps.length; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+      el.innerHTML = `<div class="cycle"><svg viewBox="0 0 320 320" class="cycle-svg" role="img" aria-label="Financial planning cycle"><circle cx="${cx}" cy="${cy}" r="${R}" class="cycle-ring"/>
+        <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="cycle-c">Financial</text><text x="${cx}" y="${cy + 16}" text-anchor="middle" class="cycle-c">planning</text>
+        ${steps.map((s, i) => { const [x, y] = pos(i); return `<g class="cycle-node" data-pick="${i}" tabindex="0" role="button" aria-label="${esc(s[0])}"><circle cx="${x}" cy="${y}" r="24"/><text x="${x}" y="${y + 6}" text-anchor="middle">${i + 1}</text></g>`; }).join('')}</svg>
+        <div class="cycle-side"><div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a number, or watch it go round.</p></div></div>`;
+      let cur = 0, auto = true;
+      const show = i => {
+        cur = i;
+        $$('.cycle-node', el).forEach((n, j) => n.classList.toggle('active', j === i));
+        $('.dg-detail', el).innerHTML = `<span class="step-no">Step ${i + 1} of ${steps.length}</span><b>${steps[i][0]}</b><p>${steps[i][1]}</p>`;
+      };
+      el.addEventListener('click', e => { const n = e.target.closest('.cycle-node'); if (n) { auto = false; show(+n.dataset.pick); } });
+      el.addEventListener('keydown', e => { const n = e.target.closest('.cycle-node'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); auto = false; show(+n.dataset.pick); } });
+      show(0);
+      const timer = setInterval(() => { if (auto) show((cur + 1) % steps.length); }, 3500);
+      cleanups.push(() => clearInterval(timer));
+    }
+  };
+
+  /* ---------- quiz ---------- */
+  function mountQuiz(el, lesson) {
+    const qs = lesson.quiz;
+    let answers = qs.map(() => null);
+    const L = i => String.fromCharCode(65 + i);
+    const draw = () => {
+      const answered = answers.filter(a => a !== null).length;
+      const score = answers.filter((a, i) => a === qs[i].answer).length;
+      const rec = S.quiz[lesson.id];
+      el.innerHTML = `<div class="quiz"><div class="quiz-head"><b>${icon('quiz')}Quiz · ${qs.length} questions</b><span class="muted">${rec ? 'My best: ' + rec.best + '/' + rec.total : 'Not taken yet'}</span></div>
+        ${qs.map((q, i) => {
+          const a = answers[i];
+          return `<div class="q ${a === null ? '' : a === q.answer ? 'right' : 'wrong'}"><p class="q-text"><b>Q${i + 1}.</b> ${q.q}</p><div class="opts">${q.options.map((o, j) => {
+            let cls = '';
+            if (a !== null) { if (j === q.answer) cls = 'is-right'; else if (j === a) cls = 'is-wrong'; }
+            return `<button type="button" class="opt ${cls}" data-q="${i}" data-o="${j}" ${a !== null ? 'disabled' : ''}><span class="opt-l">${L(j)}</span><span>${o}</span></button>`;
+          }).join('')}</div>${a !== null ? `<p class="why">${a === q.answer ? '<b>Correct.</b>' : '<b>Not quite.</b> The answer is ' + L(q.answer) + '.'} ${q.why}</p>` : ''}</div>`;
+        }).join('')}
+        ${answered === qs.length ? `<div class="quiz-result">I scored <b>${score}/${qs.length}</b> (${Math.round(score / qs.length * 100)}%). ${score / qs.length >= 0.7 ? 'Good, this one is clear.' : 'Worth reading the lesson once more.'} <button type="button" class="btn sm" data-retake>Retake quiz</button></div>` : `<p class="small muted">${answered}/${qs.length} answered</p>`}</div>`;
+    };
+    el.addEventListener('click', e => {
+      const b = e.target.closest('.opt');
+      if (b) {
+        const i = +b.dataset.q;
+        if (answers[i] !== null) return;
+        answers[i] = +b.dataset.o;
+        if (answers.every(a => a !== null)) {
+          const score = answers.filter((a, k) => a === qs[k].answer).length;
+          const rec = S.quiz[lesson.id] || { best: 0, attempts: 0 };
+          rec.last = score; rec.total = qs.length; rec.best = Math.max(rec.best, score); rec.attempts += 1; rec.date = today();
+          S.quiz[lesson.id] = rec;
+          markDay();
+          save();
+        }
+        draw();
+      } else if (e.target.closest('[data-retake]')) {
+        answers = qs.map(() => null);
+        draw();
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+    draw();
+  }
+
+  function mountWidgets(root, lesson) {
+    $$('.widget', root).forEach(el => {
+      const kind = el.dataset.widget, name = el.dataset.name;
+      try {
+        if (kind === 'quiz') mountQuiz(el, lesson);
+        else if (kind === 'diagram' && DIAGRAMS[name]) { el.classList.add('diagram'); DIAGRAMS[name](el); }
+        else if (kind === 'calc' && CALCS[name]) {
+          el.classList.add('calc-embed');
+          el.innerHTML = `<div class="calc-embed-head">${icon('calc')}<b>${CALCS[name].title}</b><a href="#/calculators/${name}">Open full page</a></div><div class="calc-host"></div>`;
+          CALCS[name].render($('.calc-host', el));
+        } else el.innerHTML = '<p class="muted">This part could not load.</p>';
+      } catch (err) {
+        console.error(err);
+        el.innerHTML = '<p class="muted">This part could not load.</p>';
+      }
+    });
+  }
+
+  /* ---------- pages ---------- */
+  function pageDashboard() {
+    const done = lessons.filter(l => isDone(l.id)).length;
+    const pct = lessons.length ? Math.round(done / lessons.length * 100) : 0;
+    const totalTopics = modules.reduce((a, m) => a + m.topics.length, 0);
+    const lastDay = lessons.length ? lessons[lessons.length - 1].day : 0;
+    const todays = lessons.filter(l => l.day === lastDay);
+    const next = lessons.find(l => !isDone(l.id));
+    const due = revisionDue();
+    const recent = lessons.slice().sort((a, b) => b.added.localeCompare(a.added) || b.day - a.day || b.order - a.order).slice(0, 5);
+    const hour = new Date().getHours();
+    const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+    const st = streak();
+    const html = `
+      <section class="hero">
+        <div class="hero-text"><p class="eyebrow">${niceDate(today())}</p><h1>${hello}, ${esc(D.site.reader)}</h1><p class="lead">${esc(D.site.tagline)}</p>
+          <div class="hero-actions">${next ? `<a class="btn btn-primary" href="#/lesson/${next.id}">${statusOf(next.id) === 'progress' ? 'Continue' : 'Start'}: ${esc(next.title)}${icon('arrowR')}</a>` : '<span class="pill pill-accent">All caught up. New lessons come every day.</span>'}<a class="btn" href="#/daily">${icon('calendar')}Daily learning</a></div></div>
+        <div class="hero-ring">${ring(pct)}<span>Overall progress<br><b>${done} of ${lessons.length}</b> published lessons done</span></div>
+      </section>
+      <section class="stats">
+        <div class="stat">${icon('flame')}<b>${plural(st, 'day')}</b><span>Study streak</span></div>
+        <div class="stat">${icon('check')}<b>${done}</b><span>Lessons completed</span></div>
+        <div class="stat">${icon('clock')}<b>${fmtTime(totalTime())}</b><span>Study time</span></div>
+        <div class="stat">${icon('book')}<b>${lessons.length} / ${totalTopics}</b><span>Topics published so far</span></div>
+      </section>
+      ${due.length ? `<section class="section revise"><div class="section-head"><h2>Due for revision</h2><a href="#/progress">Revision plan</a></div><ul class="list">${due.map(id => lessonRow(byId[id], `<button type="button" class="btn sm" data-revise="${id}">Mark revised</button>`)).join('')}</ul></section>` : ''}
+      <section class="section"><div class="section-head"><h2>Today’s lessons <small>Day ${lastDay}${todays[0] ? ' · ' + niceDate(todays[0].added) : ''}</small></h2><a href="#/daily">All days</a></div><div class="grid cards">${todays.map(lessonCard).join('')}</div></section>
+      <section class="section"><div class="section-head"><h2>My finance roadmap</h2><span class="muted small">6 modules · ${totalTopics} topics</span></div><div class="grid modules">${modules.map(moduleCard).join('')}</div></section>
+      <div class="two-col">
+        <section class="section"><div class="section-head"><h2>Recently added</h2><a href="#/updates">What’s new</a></div><ul class="list">${recent.map(l => lessonRow(l)).join('')}</ul></section>
+        <section class="section"><div class="section-head"><h2>Coming up next</h2></div><ul class="list">${upcomingTopics(5).map(u => `<li class="row soon"><span><span class="row-title">${esc(u.topic)}</span><span class="row-sub">${esc(u.module.short)}</span></span><span class="chip">${icon('lock')}Coming soon</span></li>`).join('')}</ul></section>
+      </div>
+      <div class="two-col">
+        <section class="section"><div class="section-head"><h2>Calculators</h2><a href="#/calculators">All calculators</a></div><div class="quick-calcs">${Object.keys(CALCS).map(k => `<a class="qc" href="#/calculators/${k}">${icon('calc')}<span>${CALCS[k].title}</span></a>`).join('')}</div></section>
+        <section class="section"><div class="section-head"><h2>Quick note</h2><a href="#/notes">All notes</a></div><textarea class="note-area" id="journal" placeholder="Anything I want to remember...">${esc(S.journal)}</textarea><small class="muted saved-msg">Saved in this browser</small></section>
+      </div>`;
+    return { title: 'Dashboard', html, mount() { bindNote($('#journal'), v => { S.journal = v; }); } };
+  }
+
+  function pageDaily() {
+    const days = [...new Set(lessons.map(l => l.day))].sort((a, b) => b - a);
+    const html = `<header class="page-head"><h1>Daily Learning</h1><p class="lead">A few lessons are added every day, in order, each one building on the last. Newest day first.</p></header>
+      ${days.map(d => {
+        const ls = lessons.filter(l => l.day === d), done = ls.filter(l => isDone(l.id)).length;
+        return `<section class="section day"><div class="section-head"><h2>Day ${d} <small>${niceDate(ls[0].added)} · ${plural(ls.length, 'lesson')}</small></h2><span class="muted small">${done}/${ls.length} done</span></div>${bar(Math.round(done / ls.length * 100))}<div class="grid cards">${ls.map(lessonCard).join('')}</div></section>`;
+      }).join('')}
+      <section class="section"><div class="section-head"><h2>Next in line</h2></div><p class="muted">These topics come next in the course order.</p><ul class="list">${upcomingTopics(6).map(u => `<li class="row soon"><span><span class="row-title">${esc(u.topic)}</span><span class="row-sub">${esc(u.module.short)}</span></span><span class="chip">Coming soon</span></li>`).join('')}</ul></section>`;
+    return { title: 'Daily Learning', html };
+  }
+
+  function pageModule(id) {
+    const m = modById[id];
+    if (!m) return pageNotFound();
+    const ls = lessonsIn(id), done = ls.filter(l => isDone(l.id)).length;
+    let n = 0;
+    const html = `<nav class="crumbs"><a href="#/">Dashboard</a><span>/</span><span>${esc(m.title)}</span></nav>
+      <header class="page-head module-head"><div class="mcard-icon big">${icon(m.id)}</div><div><h1>${esc(m.title)}</h1><p class="lead">${esc(m.description)}</p>
+      <div class="pills"><span class="pill">${m.topics.length} topics</span><span class="pill">${ls.length} published</span><span class="pill">${done} done</span></div></div></header>
+      ${bar(m.topics.length ? Math.round(done / m.topics.length * 100) : 0)}
+      ${ls.length === 0 ? '<p class="msg">Lessons for this module start after the earlier modules are covered. The full topic list is below so I can see where this is going.</p>' : ''}
+      ${m.chapters.map(c => `<section class="section chapter"><h2>${esc(c.title)}</h2><ol class="topics">${c.topics.map(t => {
+        n++;
+        const l = topicLesson(m, t);
+        return l ? `<li class="topic live"><span class="topic-n">${n}</span><a href="#/lesson/${l.id}"><b>${esc(l.title)}</b><small>Day ${l.day} · ${l.level} · ${l.minutes} min</small></a>${chip(l.id)}</li>`
+                 : `<li class="topic soon"><span class="topic-n">${n}</span><span><b>${esc(t)}</b><small>Not published yet</small></span><span class="chip">${icon('lock')}Coming soon</span></li>`;
+      }).join('')}</ol></section>`).join('')}`;
+    return { title: m.title, html };
+  }
+
+  function pageLesson(id, params) {
+    const l = byId[id];
+    if (!l) return pageNotFound();
+    const m = modById[l.module];
+    if (statusOf(id) === 'new') setStatus(id, 'progress'); else { markDay(); save(); }
+    const prev = lessons[l.index - 1], next = lessons[l.index + 1];
+    const html = `<article class="lesson">
+      <nav class="crumbs"><a href="#/">Dashboard</a><span>/</span><a href="#/module/${m.id}">${esc(m.title)}</a><span>/</span><a href="#/daily">Day ${l.day}</a></nav>
+      <header class="lesson-head">
+        <div class="pills"><span class="pill pill-accent">Day ${l.day} · Lesson ${l.order}</span><span class="pill lvl-${l.level.toLowerCase()}">${l.level}</span><span class="pill">${icon('clock')}${l.minutes} min read</span><span class="pill">Added ${niceDate(l.added)}</span></div>
+        <h1>${esc(l.title)}</h1><p class="lead">${esc(l.summary)}</p>
+        <div class="actions" id="lesson-actions"></div>
+      </header>
+      ${l.objectives.length ? `<div class="box box-objectives"><div class="box-title">What I will learn</div><div class="box-body"><ul>${l.objectives.map(o => '<li>' + esc(o) + '</li>').join('')}</ul></div></div>` : ''}
+      <details class="toc"><summary>On this page</summary><ol>${l.toc.map(t => `<li><a href="#" data-scroll="${t.id}">${esc(t.title)}</a></li>`).join('')}</ol></details>
+      <div class="lesson-body">${l.html}</div>
+      <section class="my-notes"><h2>My notes</h2><textarea class="note-area" id="lesson-note" placeholder="What I understood, my doubts, examples from my own life...">${esc(S.notes[id] || '')}</textarea><small class="muted saved-msg">Saved in this browser</small></section>
+      <div class="finish" id="finish"></div>
+      <nav class="pager">${prev ? `<a class="pager-link" href="#/lesson/${prev.id}">${icon('arrowL')}<span><small>Previous</small>${esc(prev.title)}</span></a>` : '<span></span>'}${next ? `<a class="pager-link next" href="#/lesson/${next.id}"><span><small>Next</small>${esc(next.title)}</span>${icon('arrowR')}</a>` : `<div class="pager-link next is-muted"><span><small>Next</small>New lessons are added daily</span></div>`}</nav>
+    </article>`;
+    return {
+      title: l.title,
+      html,
+      mount() {
+        const art = $('.lesson', app);
+        const drawActions = () => {
+          const done = isDone(id), bm = S.bookmarks.includes(id), later = S.later.includes(id);
+          $('#lesson-actions').innerHTML = `<button type="button" class="btn ${done ? 'btn-done' : 'btn-primary'}" data-act="done">${icon('check')}${done ? 'Completed' : 'Mark as complete'}</button><button type="button" class="btn ${bm ? 'is-on' : ''}" data-act="bm" aria-pressed="${bm}">${icon('bookmark')}${bm ? 'Bookmarked' : 'Bookmark'}</button><button type="button" class="btn ${later ? 'is-on' : ''}" data-act="later" aria-pressed="${later}">${icon('clock')}${later ? 'Saved for later' : 'Save for later'}</button>`;
+          const r = S.revision[id];
+          $('#finish').innerHTML = done
+            ? `<p>${icon('check')} Completed on ${niceDate(S.progress[id].done)}.${r && r.due ? ' Next revision on ' + niceDate(r.due) + '.' : ''} <button type="button" class="link-btn" data-act="done">Undo</button></p>`
+            : `<p>Read it all and tried the quiz?</p><button type="button" class="btn btn-primary" data-act="done">${icon('check')}Mark as complete</button>`;
+        };
+        art.addEventListener('click', e => {
+          const b = e.target.closest('[data-act]');
+          if (!b) return;
+          const act = b.dataset.act;
+          if (act === 'done') setStatus(id, isDone(id) ? 'progress' : 'done');
+          else if (act === 'bm') toggleList('bookmarks', id);
+          else if (act === 'later') toggleList('later', id);
+          drawActions();
+        });
+        drawActions();
+        mountWidgets(art, l);
+        bindNote($('#lesson-note'), v => { if (v.trim()) S.notes[id] = v; else delete S.notes[id]; });
+        const timer = setInterval(() => { if (document.visibilityState === 'visible') { S.time[id] = (S.time[id] || 0) + 15; save(); } }, 15000);
+        cleanups.push(() => clearInterval(timer));
+      }
+    };
+  }
+
+  function pageCalcs() {
+    const html = `<header class="page-head"><h1>Calculators</h1><p class="lead">Every calculator shows the formula and the working, so I can follow the maths. A new calculator arrives with the lesson that explains it.</p></header>
+      <div class="grid calcs">${Object.keys(CALCS).map(k => { const c = CALCS[k]; return `<a class="ccard" href="#/calculators/${k}">${icon('calc')}<h3>${c.title}</h3><p>${c.blurb}</p><span class="link">Open ${icon('arrowR')}</span></a>`; }).join('')}
+      ${COMING_CALCS.map(t => `<div class="ccard soon">${icon('lock')}<h3>${t} Calculator</h3><p>Coming with its lesson.</p></div>`).join('')}</div>`;
+    return { title: 'Calculators', html };
+  }
+
+  function pageCalc(key) {
+    const c = CALCS[key];
+    if (!c) return pageNotFound();
+    const l = byId[c.lesson];
+    const html = `<nav class="crumbs"><a href="#/calculators">Calculators</a><span>/</span><span>${esc(c.title)}</span></nav>
+      <header class="page-head"><h1>${esc(c.title)}</h1><p class="lead">${esc(c.blurb)}</p>${l ? `<p class="small">Explained in the lesson <a href="#/lesson/${l.id}">${esc(l.title)}</a>.</p>` : ''}</header>
+      <div class="panel" id="calc-host"></div>`;
+    return { title: c.title, html, mount() { c.render($('#calc-host')); } };
+  }
+
+  function pageNotes() {
+    const ids = lessons.filter(l => S.notes[l.id]).map(l => l.id);
+    const html = `<header class="page-head"><h1>My Notes</h1><p class="lead">Notes I write inside lessons, plus a free scratchpad. All of it stays in this browser. I can download a copy any time.</p>
+      <div class="hero-actions"><button type="button" class="btn" id="dl-notes">Download notes as text</button></div></header>
+      <section class="section"><h2>Scratchpad</h2><textarea class="note-area tall" id="journal" placeholder="Anything I want to remember...">${esc(S.journal)}</textarea><small class="muted saved-msg">Saved in this browser</small></section>
+      <section class="section"><h2>Lesson notes</h2>${ids.length ? ids.map(id => `<div class="note-card"><a href="#/lesson/${id}?s=my-notes-h"><b>${esc(byId[id].title)}</b><small>Day ${byId[id].day}</small></a><p>${esc(S.notes[id]).replace(/\n/g, '<br>')}</p></div>`).join('') : emptyState('No lesson notes yet', 'Open any lesson and write in the “My notes” box at the bottom.')}</section>`;
+    return {
+      title: 'My Notes', html,
+      mount() {
+        bindNote($('#journal'), v => { S.journal = v; });
+        $('#dl-notes').addEventListener('click', () => {
+          let txt = 'My finance notes (' + niceDate(today()) + ')\n\nScratchpad\n----------\n' + (S.journal || '(empty)') + '\n';
+          ids.forEach(id => { txt += '\n' + byId[id].title + '\n' + '-'.repeat(byId[id].title.length) + '\n' + S.notes[id] + '\n'; });
+          download('finance-notes-' + today() + '.txt', txt, 'text/plain');
+        });
+      }
+    };
+  }
+
+  function pageBookmarks() {
+    const bm = S.bookmarks.filter(id => byId[id]), later = S.later.filter(id => byId[id]);
+    const rm = (list, id) => `<button type="button" class="link-btn" data-rm="${list}" data-id="${id}">Remove</button>`;
+    const html = `<header class="page-head"><h1>Bookmarks</h1><p class="lead">Lessons I bookmarked as important, and ones I saved to read later.</p></header>
+      <section class="section"><h2>Bookmarked</h2>${bm.length ? '<ul class="list">' + bm.map(id => lessonRow(byId[id], rm('bookmarks', id))).join('') + '</ul>' : emptyState('Nothing bookmarked yet', 'Use the Bookmark button at the top of any lesson.')}</section>
+      <section class="section"><h2>Saved for later</h2>${later.length ? '<ul class="list">' + later.map(id => lessonRow(byId[id], rm('later', id))).join('') + '</ul>' : emptyState('Nothing saved for later', 'Use “Save for later” on a lesson I want to come back to.')}</section>`;
+    return {
+      title: 'Bookmarks', html,
+      mount() { app.addEventListener('click', onRemove); cleanups.push(() => app.removeEventListener('click', onRemove)); }
+    };
+    function onRemove(e) { const b = e.target.closest('[data-rm]'); if (b) { toggleList(b.dataset.rm, b.dataset.id); render(true); } }
+  }
+
+  function pageQuizzes() {
+    const withQ = lessons.filter(l => l.quiz.length);
+    const taken = withQ.filter(l => S.quiz[l.id]);
+    const avg = taken.length ? Math.round(taken.reduce((a, l) => a + quizPct(l.id), 0) / taken.length) : null;
+    const weak = taken.filter(l => quizPct(l.id) < 70);
+    const html = `<header class="page-head"><h1>Quizzes</h1><p class="lead">Every lesson ends with a short quiz. My best score is saved so I can spot weak topics.</p></header>
+      <section class="stats"><div class="stat">${icon('quiz')}<b>${taken.length}/${withQ.length}</b><span>Quizzes taken</span></div><div class="stat">${icon('chart')}<b>${avg == null ? '—' : avg + '%'}</b><span>Average best score</span></div><div class="stat">${icon('refresh')}<b>${weak.length}</b><span>Weak topics (below 70%)</span></div></section>
+      ${weak.length ? `<section class="section"><h2>Weak topics to revisit</h2><ul class="list">${weak.map(l => lessonRow(l, '<span class="chip chip-bad">' + quizPct(l.id) + '%</span>')).join('')}</ul></section>` : ''}
+      <section class="section"><h2>All quizzes</h2><div class="table-wrap"><table class="clean"><thead><tr><th>Lesson</th><th>Questions</th><th>Best</th><th>Last</th><th>Tries</th><th></th></tr></thead><tbody>
+      ${withQ.map(l => { const q = S.quiz[l.id]; return `<tr><td><a href="#/lesson/${l.id}">${esc(l.title)}</a><br><small class="muted">Day ${l.day}</small></td><td>${l.quiz.length}</td><td>${q ? q.best + '/' + q.total : '—'}</td><td>${q ? q.last + '/' + q.total : '—'}</td><td>${q ? q.attempts : 0}</td><td><a class="btn sm" href="#/lesson/${l.id}?s=quiz">${q ? 'Retake' : 'Take quiz'}</a></td></tr>`; }).join('')}</tbody></table></div></section>`;
+    return { title: 'Quizzes', html };
+  }
+
+  function pageProgress() {
+    const done = lessons.filter(l => isDone(l.id));
+    const inProg = lessons.filter(l => statusOf(l.id) === 'progress');
+    const pending = lessons.filter(l => statusOf(l.id) === 'new');
+    const due = revisionDue();
+    const upcoming = Object.keys(S.revision).filter(id => byId[id] && S.revision[id].due && S.revision[id].due > today()).sort((a, b) => S.revision[a].due.localeCompare(S.revision[b].due));
+    const set = new Set(S.days);
+    const cal = Array.from({ length: 35 }, (_, i) => addDays(today(), i - 34));
+    const sch = S.settings.schedule;
+    const html = `<header class="page-head"><h1>Progress Tracker</h1><p class="lead">Where I am in the course, what to revise, and how regularly I study.</p></header>
+      <section class="stats"><div class="stat">${icon('check')}<b>${done.length}/${lessons.length}</b><span>Published lessons done</span></div><div class="stat">${icon('flame')}<b>${plural(streak(), 'day')}</b><span>Current streak</span></div><div class="stat">${icon('calendar')}<b>${S.days.length}</b><span>Days studied</span></div><div class="stat">${icon('clock')}<b>${fmtTime(totalTime())}</b><span>Study time</span></div></section>
+      <section class="section"><h2>By module</h2><div class="mod-progress">${modules.map(m => { const ls = lessonsIn(m.id), d = ls.filter(l => isDone(l.id)).length; return `<a href="#/module/${m.id}" class="mp"><span>${esc(m.title)}</span><small>${d} done · ${ls.length} published · ${m.topics.length} topics</small>${bar(m.topics.length ? Math.round(d / m.topics.length * 100) : 0)}</a>`; }).join('')}</div></section>
+      <section class="section"><h2>Last 5 weeks</h2><div class="cal">${cal.map(d => `<span class="cal-d ${set.has(d) ? 'on' : ''} ${d === today() ? 'today' : ''}" title="${niceDate(d)}${set.has(d) ? ' · studied' : ''}"></span>`).join('')}</div><p class="small muted">Each square is a day. Green means I opened or finished a lesson that day.</p></section>
+      <section class="section"><div class="section-head"><h2>Revision</h2><a href="#/settings">Change schedule</a></div><p class="muted small">After I complete a lesson, it comes back for revision after ${sch.join(', ')} days.</p>
+        ${due.length ? `<h3>Due now</h3><ul class="list">${due.map(id => lessonRow(byId[id], `<button type="button" class="btn sm" data-revise="${id}">Mark revised</button>`)).join('')}</ul>` : '<p class="msg good">Nothing due for revision right now.</p>'}
+        ${upcoming.length ? `<h3>Coming up</h3><ul class="list">${upcoming.map(id => lessonRow(byId[id], '<span class="chip">' + niceDate(S.revision[id].due) + '</span>')).join('')}</ul>` : ''}</section>
+      <div class="two-col">
+        <section class="section"><h2>In progress</h2>${inProg.length ? '<ul class="list">' + inProg.map(l => lessonRow(l)).join('') + '</ul>' : emptyState('None', 'Lessons I open but have not finished show up here.')}</section>
+        <section class="section"><h2>Not started</h2>${pending.length ? '<ul class="list">' + pending.map(l => lessonRow(l)).join('') + '</ul>' : emptyState('All opened', 'Every published lesson has been opened at least once.')}</section>
+      </div>
+      <section class="section"><h2>Completed</h2>${done.length ? '<ul class="list">' + done.map(l => lessonRow(l, '<span class="chip chip-done">' + niceDate(S.progress[l.id].done) + '</span>')).join('') + '</ul>' : emptyState('Nothing completed yet', 'Finish a lesson and press “Mark as complete”.')}</section>`;
+    return { title: 'Progress', html };
+  }
+
+  function pageGlossary() {
+    const html = `<header class="page-head"><h1>Glossary</h1><p class="lead">Every important term from the lessons, in plain words. It grows as new lessons are added.</p></header>
+      <input type="search" class="filter" id="g-filter" placeholder="Filter terms..." aria-label="Filter terms">
+      <dl class="terms glossary">${D.glossary.map(g => `<div data-t="${esc(g.term.toLowerCase())}"><dt>${esc(g.term)}</dt><dd>${g.meaning} <a class="small" href="#/lesson/${g.lesson}">From: ${esc(byId[g.lesson] ? byId[g.lesson].title : '')}</a></dd></div>`).join('')}</dl>`;
+    return {
+      title: 'Glossary', html,
+      mount() {
+        $('#g-filter').addEventListener('input', e => {
+          const q = e.target.value.trim().toLowerCase();
+          $$('.glossary > div').forEach(d => { d.hidden = q && !d.textContent.toLowerCase().includes(q); });
+        });
+      }
+    };
+  }
+
+  function pageUpdates() {
+    const html = `<header class="page-head"><h1>What’s New</h1><p class="lead">What I added to my notes, and when.</p></header>
+      <ol class="timeline">${D.updates.map(u => `<li><span class="tl-date">${niceDate(u.date)}</span><div class="tl-body"><b>${esc(u.title)}</b><p>${u.text}</p></div></li>`).join('')}</ol>`;
+    return { title: 'What’s New', html };
+  }
+
+  function pageSearch(q) {
+    const query = (q || '').trim();
+    const ql = query.toLowerCase();
+    let html = `<header class="page-head"><h1>Search</h1>${query ? `<p class="lead">Results for “${esc(query)}”</p>` : '<p class="lead">Type in the search box above.</p>'}</header>`;
+    if (ql) {
+      const hits = lessons.filter(l => (l.title + ' ' + l.summary + ' ' + l.text).toLowerCase().includes(ql));
+      const terms = D.glossary.filter(g => g.term.toLowerCase().includes(ql));
+      const soon = [];
+      modules.forEach(m => m.topics.forEach(t => { if (!topicLesson(m, t) && t.toLowerCase().includes(ql)) soon.push({ m, t }); }));
+      const snip = l => {
+        const i = l.text.toLowerCase().indexOf(ql);
+        if (i < 0) return esc(l.summary);
+        const s = Math.max(0, i - 70), e = Math.min(l.text.length, i + ql.length + 90);
+        return (s ? '…' : '') + esc(l.text.slice(s, i)) + '<mark>' + esc(l.text.slice(i, i + ql.length)) + '</mark>' + esc(l.text.slice(i + ql.length, e)) + (e < l.text.length ? '…' : '');
+      };
+      html += `<section class="section"><h2>Lessons <small>${hits.length}</small></h2>${hits.length ? hits.map(l => `<a class="result" href="#/lesson/${l.id}"><b>${esc(l.title)}</b><small>Day ${l.day} · ${esc(modById[l.module].short)}</small><p>${snip(l)}</p></a>`).join('') : '<p class="muted">No lessons match.</p>'}</section>
+        ${terms.length ? `<section class="section"><h2>Terms <small>${terms.length}</small></h2><dl class="terms">${terms.map(g => `<div><dt>${esc(g.term)}</dt><dd>${g.meaning} <a class="small" href="#/lesson/${g.lesson}">Open lesson</a></dd></div>`).join('')}</dl></section>` : ''}
+        ${soon.length ? `<section class="section"><h2>Coming soon <small>${soon.length}</small></h2><ul class="list">${soon.slice(0, 12).map(s => `<li class="row soon"><span><span class="row-title">${esc(s.t)}</span><span class="row-sub">${esc(s.m.short)}</span></span><span class="chip">Coming soon</span></li>`).join('')}</ul></section>` : ''}`;
+    }
+    return { title: 'Search', html };
+  }
+
+  function pageSettings() {
+    const t = S.settings.theme;
+    const html = `<header class="page-head"><h1>Settings</h1><p class="lead">Everything here is saved in this browser only.</p></header>
+      <section class="section panel"><h2>Appearance</h2><div class="seg" id="theme-seg">${[['auto', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(o => `<button type="button" data-theme-set="${o[0]}" class="${t === o[0] ? 'active' : ''}">${o[1]}</button>`).join('')}</div></section>
+      <section class="section panel"><h2>Revision schedule</h2><p class="muted small">Days after completing a lesson when it should come back for revision. Separate with commas.</p>
+        <div class="inline-form"><input type="text" id="sched" value="${S.settings.schedule.join(', ')}" aria-label="Revision days"><button type="button" class="btn" id="sched-save">Save</button></div><p class="small" id="sched-msg"></p></section>
+      <section class="section panel"><h2>Backup</h2><p class="muted small">My progress, notes, bookmarks and quiz scores live only in this browser. Export a backup file now and then, and import it on another device.</p>
+        <div class="hero-actions"><button type="button" class="btn" id="export">Export backup</button><label class="btn">Import backup<input type="file" id="import" accept="application/json,.json" hidden></label></div><p class="small" id="io-msg"></p></section>
+      <section class="section panel danger"><h2>Start fresh</h2><p class="muted small">Clears all progress, notes, bookmarks and quiz scores from this browser. Lessons are not affected.</p><button type="button" class="btn btn-danger" id="reset">Clear my data</button></section>`;
+    return {
+      title: 'Settings', html,
+      mount() {
+        $('#theme-seg').addEventListener('click', e => {
+          const b = e.target.closest('[data-theme-set]');
+          if (!b) return;
+          S.settings.theme = b.dataset.themeSet; save(); applyTheme();
+          $$('#theme-seg button').forEach(x => x.classList.toggle('active', x === b));
+        });
+        $('#sched-save').addEventListener('click', () => {
+          const vals = $('#sched').value.split(',').map(x => parseInt(x, 10)).filter(x => x > 0 && x < 1000);
+          if (!vals.length) { $('#sched-msg').textContent = 'Please enter numbers like 1, 3, 7, 15, 30.'; return; }
+          S.settings.schedule = vals.sort((a, b) => a - b);
+          save();
+          $('#sched').value = S.settings.schedule.join(', ');
+          $('#sched-msg').textContent = 'Saved. New completions will follow this schedule.';
+        });
+        $('#export').addEventListener('click', () => download('finance-university-backup-' + today() + '.json', JSON.stringify(S, null, 2), 'application/json'));
+        $('#import').addEventListener('change', e => {
+          const f = e.target.files[0];
+          if (!f) return;
+          const rd = new FileReader();
+          rd.onload = () => {
+            try {
+              const data = JSON.parse(rd.result);
+              if (typeof data !== 'object' || !data || !data.progress) throw new Error('bad file');
+              localStorage.setItem(KEY, JSON.stringify(data));
+              S = load(); applyTheme();
+              $('#io-msg').textContent = 'Backup imported.';
+            } catch (err) { $('#io-msg').textContent = 'That file does not look like a backup from this site.'; }
+          };
+          rd.readAsText(f);
+        });
+        $('#reset').addEventListener('click', () => {
+          if (!confirm('Clear all my progress, notes, bookmarks and quiz scores from this browser?')) return;
+          S = blank(); save(); applyTheme(); render();
+        });
+      }
+    };
+  }
+
+  function pageNotFound() {
+    return { title: 'Not found', html: `<div class="empty big"><b>Page not found</b><p>This page does not exist, or the lesson is not published yet.</p><a class="btn btn-primary" href="#/">Go to dashboard</a></div>` };
+  }
+
+  function download(name, text, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* ---------- sidebar, router ---------- */
+  const NAV = [
+    ['', 'Dashboard', 'home'], ['daily', 'Daily Learning', 'calendar'],
+    'Modules',
+    ...modules.map(m => ['module/' + m.id, m.short, m.id]),
+    'My study',
+    ['calculators', 'Calculators', 'calc'], ['notes', 'My Notes', 'note'], ['bookmarks', 'Bookmarks', 'bookmark'], ['quizzes', 'Quizzes', 'quiz'], ['progress', 'Progress Tracker', 'chart'], ['glossary', 'Glossary', 'book'],
+    'More',
+    ['updates', 'What’s New', 'spark'], ['settings', 'Settings', 'gear']
+  ];
+  function drawNav() {
+    $('#nav').innerHTML = NAV.map(n => typeof n === 'string' ? `<p class="nav-label">${n}</p>` : `<a href="#/${n[0]}" data-nav="${n[0]}">${icon(n[2])}<span>${esc(n[1])}</span></a>`).join('');
+  }
+  function setActiveNav(key) { $$('#nav a').forEach(a => a.classList.toggle('active', a.dataset.nav === key)); }
+
+  let cleanups = [];
+  function render(keepScroll) {
+    cleanups.forEach(f => { try { f(); } catch (e) { /* ignore */ } });
+    cleanups = [];
+    const raw = location.hash.replace(/^#\/?/, '');
+    const qi = raw.indexOf('?');
+    const path = qi >= 0 ? raw.slice(0, qi) : raw;
+    const params = new URLSearchParams(qi >= 0 ? raw.slice(qi + 1) : '');
+    let parts;
+    try { parts = path.split('/').filter(Boolean).map(decodeURIComponent); } catch (e) { parts = []; }
+    let page, navKey = parts[0] || '';
+    switch (parts[0] || '') {
+      case '': page = pageDashboard(); break;
+      case 'daily': page = pageDaily(); break;
+      case 'module': page = pageModule(parts[1]); navKey = 'module/' + parts[1]; break;
+      case 'lesson': page = pageLesson(parts[1], params); navKey = byId[parts[1]] ? 'module/' + byId[parts[1]].module : ''; break;
+      case 'calculators': page = parts[1] ? pageCalc(parts[1]) : pageCalcs(); break;
+      case 'notes': page = pageNotes(); break;
+      case 'bookmarks': page = pageBookmarks(); break;
+      case 'quizzes': page = pageQuizzes(); break;
+      case 'progress': page = pageProgress(); break;
+      case 'glossary': page = pageGlossary(); break;
+      case 'updates': page = pageUpdates(); break;
+      case 'settings': page = pageSettings(); break;
+      case 'search': page = pageSearch(params.get('q')); $('#search-input').value = params.get('q') || ''; break;
+      default: page = pageNotFound();
+    }
+    const y = window.scrollY;
+    app.innerHTML = page.html;
+    document.title = page.title + ' · ' + D.site.title;
+    if (page.mount) page.mount();
+    setActiveNav(navKey);
+    document.body.classList.remove('nav-open');
+    const target = params.get('s');
+    if (keepScroll) window.scrollTo(0, y);
+    else if (target) {
+      const el = document.getElementById(target === 'my-notes-h' ? 'lesson-note' : target);
+      if (el) setTimeout(() => el.scrollIntoView({ block: 'start' }), 30); else window.scrollTo(0, 0);
+    } else window.scrollTo(0, 0);
+  }
+
+  app.addEventListener('click', e => {
+    const rv = e.target.closest('[data-revise]');
+    if (rv) { markRevised(rv.dataset.revise); render(true); return; }
+    const sc = e.target.closest('[data-scroll]');
+    if (sc) { e.preventDefault(); const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+
+  /* ---------- start ---------- */
+  drawNav();
+  $('#menu-btn').innerHTML = icon('menu');
+  $('#menu-btn').addEventListener('click', () => document.body.classList.toggle('nav-open'));
+  $('#scrim').addEventListener('click', () => document.body.classList.remove('nav-open'));
+  $('#theme-btn').addEventListener('click', () => {
+    S.settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    save(); applyTheme();
+  });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+  $('#search-form').addEventListener('submit', e => {
+    e.preventDefault();
+    const q = $('#search-input').value.trim();
+    location.hash = '#/search?q=' + encodeURIComponent(q);
+  });
+  $('#footer').innerHTML = `<p>${esc(D.site.disclaimer)}</p><p>Last updated ${niceDate(D.updates[0] ? D.updates[0].date : D.built)} · <a href="#/updates">What’s new</a> · <a href="https://github.com/nishantdwivedi1998/finance-university" target="_blank" rel="noopener">Source</a></p>`;
+  window.addEventListener('hashchange', () => render());
+  applyTheme();
+  render();
+})();

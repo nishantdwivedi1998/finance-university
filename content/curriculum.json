@@ -1,0 +1,394 @@
+{
+  "site": {
+    "title": "Finance University",
+    "reader": "Nishant",
+    "tagline": "My personal notes to learn finance from zero, one day at a time.",
+    "disclaimer": "These are my personal study notes, not financial advice. Numbers in the examples are made up to keep the maths easy."
+  },
+  "modules": [
+    {
+      "id": "personal-finance",
+      "title": "Personal Finance",
+      "short": "Personal Finance",
+      "description": "How to earn, spend, save, protect and grow my own money. This is where everything starts.",
+      "chapters": [
+        {
+          "title": "Getting started",
+          "topics": [
+            "What is Finance?",
+            "Understanding Money",
+            "Introduction to Personal Finance",
+            "Income, Expenses, Savings and Investments",
+            "Assets vs Liabilities",
+            "Introduction to Financial Planning"
+          ]
+        },
+        {
+          "title": "Earning",
+          "topics": [
+            "Types of Income",
+            "Active Income vs Passive Income",
+            "Salary Structure",
+            "Gross Salary vs Net Salary",
+            "In-Hand Salary"
+          ]
+        },
+        {
+          "title": "Budgeting and saving",
+          "topics": [
+            "Budgeting Fundamentals",
+            "50/30/20 Budgeting Rule",
+            "Expense Tracking",
+            "Saving Strategies",
+            "Emergency Funds"
+          ]
+        },
+        {
+          "title": "Banking",
+          "topics": [
+            "Bank Accounts",
+            "Savings Accounts",
+            "Fixed Deposits",
+            "Recurring Deposits"
+          ]
+        },
+        {
+          "title": "Credit and debt",
+          "topics": [
+            "Credit Cards",
+            "Credit Score and CIBIL",
+            "Loans and EMIs",
+            "Good Debt vs Bad Debt",
+            "Debt Management"
+          ]
+        },
+        {
+          "title": "Insurance",
+          "topics": [
+            "Health Insurance",
+            "Term Life Insurance",
+            "General Insurance"
+          ]
+        },
+        {
+          "title": "Tax",
+          "topics": [
+            "Tax Planning in India",
+            "Income Tax Fundamentals",
+            "Old Tax Regime vs New Tax Regime"
+          ]
+        },
+        {
+          "title": "Goals and the long run",
+          "topics": [
+            "Financial Goal Planning",
+            "Inflation and Purchasing Power",
+            "Retirement Planning",
+            "EPF, PPF and NPS",
+            "Wealth Management",
+            "Net Worth Calculation",
+            "Financial Independence",
+            "FIRE Movement",
+            "Financial Planning for Different Life Stages"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stock-market",
+      "title": "Stock Market & Investing",
+      "short": "Stock Market",
+      "description": "What shares are, how the market works in India, and the main ways people invest.",
+      "chapters": [
+        {
+          "title": "How the market works",
+          "topics": [
+            "What is the Stock Market?",
+            "Why Do Companies Issue Shares?",
+            "What is a Share?",
+            "What is Stock Ownership?",
+            "NSE vs BSE",
+            "NIFTY 50",
+            "SENSEX",
+            "BANK NIFTY",
+            "Market Capitalization",
+            "Large Cap, Mid Cap and Small Cap",
+            "Bull Market vs Bear Market",
+            "IPO",
+            "Primary vs Secondary Market"
+          ]
+        },
+        {
+          "title": "Getting set up and placing orders",
+          "topics": [
+            "Demat Account",
+            "Trading Account",
+            "Stock Exchanges",
+            "Stock Brokers",
+            "Market Orders",
+            "Limit Orders",
+            "Stop Loss",
+            "Delivery vs Intraday"
+          ]
+        },
+        {
+          "title": "Ways to invest",
+          "topics": [
+            "Equity Investing",
+            "Value Investing",
+            "Growth Investing",
+            "Dividend Investing",
+            "Fundamental Analysis",
+            "Technical Analysis",
+            "Mutual Funds",
+            "SIP and Lumpsum",
+            "Index Funds",
+            "ETFs",
+            "Bonds",
+            "Government Securities",
+            "Gold Investments"
+          ]
+        },
+        {
+          "title": "Building a portfolio",
+          "topics": [
+            "Portfolio Diversification",
+            "Asset Allocation",
+            "Risk and Return",
+            "Compounding",
+            "CAGR",
+            "XIRR",
+            "Portfolio Management",
+            "Long-Term Investing Strategies"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corporate-finance",
+      "title": "Corporate Finance",
+      "short": "Corporate Finance",
+      "description": "How companies raise money, decide where to spend it and create value.",
+      "chapters": [
+        {
+          "title": "Raising money",
+          "topics": [
+            "Introduction to Corporate Finance",
+            "Financial Management",
+            "Capital Structure",
+            "Debt vs Equity Financing",
+            "Cost of Capital",
+            "WACC"
+          ]
+        },
+        {
+          "title": "Spending it well",
+          "topics": [
+            "Capital Budgeting",
+            "NPV",
+            "IRR",
+            "Payback Period",
+            "Working Capital Management",
+            "Dividend Policy",
+            "Retained Earnings"
+          ]
+        },
+        {
+          "title": "Value and big decisions",
+          "topics": [
+            "Financial Forecasting",
+            "Business Valuation",
+            "Mergers and Acquisitions",
+            "Corporate Restructuring",
+            "Financial Risk Management",
+            "Corporate Governance",
+            "Financial Decision Making"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "accounting",
+      "title": "Accounting & Financial Analysis",
+      "short": "Accounting",
+      "description": "Reading a company's numbers: the three statements, key ratios and how to judge a business.",
+      "chapters": [
+        {
+          "title": "Accounting basics",
+          "topics": [
+            "Introduction to Accounting",
+            "Accounting Principles",
+            "Accounting Equation",
+            "Assets",
+            "Liabilities",
+            "Equity",
+            "Revenue",
+            "Expenses",
+            "Profit and Loss"
+          ]
+        },
+        {
+          "title": "Bookkeeping",
+          "topics": [
+            "Debit and Credit",
+            "Double Entry Accounting",
+            "Journal Entries",
+            "Ledger",
+            "Trial Balance"
+          ]
+        },
+        {
+          "title": "Financial statements",
+          "topics": [
+            "Balance Sheet",
+            "Income Statement",
+            "Cash Flow Statement",
+            "Operating Profit",
+            "EBITDA",
+            "EBIT",
+            "Net Profit"
+          ]
+        },
+        {
+          "title": "Ratios and analysis",
+          "topics": [
+            "Gross Profit Margin",
+            "Operating Margin",
+            "Net Profit Margin",
+            "EPS",
+            "P/E Ratio",
+            "P/B Ratio",
+            "ROE",
+            "ROCE",
+            "ROA",
+            "Debt-to-Equity Ratio",
+            "Financial Statement Analysis",
+            "Financial Modelling",
+            "Excel for Finance",
+            "Company Financial Analysis"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "economics-banking",
+      "title": "Economics & Banking",
+      "short": "Economics & Banking",
+      "description": "The big picture: inflation, GDP, the RBI, interest rates and how money moves through the economy.",
+      "chapters": [
+        {
+          "title": "Economics basics",
+          "topics": [
+            "Introduction to Economics",
+            "Microeconomics",
+            "Macroeconomics",
+            "Demand and Supply",
+            "Inflation",
+            "Deflation",
+            "GDP",
+            "GNP"
+          ]
+        },
+        {
+          "title": "Policy and the RBI",
+          "topics": [
+            "Fiscal Policy",
+            "Monetary Policy",
+            "RBI",
+            "Repo Rate",
+            "Reverse Repo Rate",
+            "CRR",
+            "SLR",
+            "Bank Rate",
+            "Interest Rates"
+          ]
+        },
+        {
+          "title": "Banking and money",
+          "topics": [
+            "Banking System in India",
+            "Commercial Banks",
+            "Central Banks",
+            "Money Supply",
+            "Currency"
+          ]
+        },
+        {
+          "title": "India and the world",
+          "topics": [
+            "Foreign Exchange",
+            "USD vs INR",
+            "Exchange Rates",
+            "Balance of Payments",
+            "Government Budget",
+            "Fiscal Deficit",
+            "National Debt",
+            "Global Economy",
+            "Recession",
+            "Economic Cycles"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "advanced-finance",
+      "title": "Advanced Finance & Trading",
+      "short": "Advanced Finance",
+      "description": "Derivatives, options, risk management and how the big finance firms work.",
+      "chapters": [
+        {
+          "title": "Derivatives and options",
+          "topics": [
+            "Derivatives",
+            "Futures",
+            "Options",
+            "Call Options",
+            "Put Options",
+            "Option Premium",
+            "Strike Price",
+            "Expiry",
+            "Intrinsic Value",
+            "Time Value"
+          ]
+        },
+        {
+          "title": "Options Greeks",
+          "topics": [
+            "Options Greeks",
+            "Delta",
+            "Gamma",
+            "Theta",
+            "Vega",
+            "Implied Volatility"
+          ]
+        },
+        {
+          "title": "Risk and trading",
+          "topics": [
+            "Hedging",
+            "Arbitrage",
+            "Leverage",
+            "Margin Trading",
+            "Risk Management",
+            "Position Sizing",
+            "Portfolio Optimization",
+            "Quantitative Finance",
+            "Algorithmic Trading",
+            "Financial Engineering"
+          ]
+        },
+        {
+          "title": "The finance industry",
+          "topics": [
+            "Investment Banking",
+            "Private Equity",
+            "Venture Capital",
+            "Hedge Funds",
+            "M&A Valuation",
+            "Global Financial Markets"
+          ]
+        }
+      ]
+    }
+  ]
+}
