@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-17
+title: Day 2: Income and salary
+text: Day 2 is up with three new lessons: Types of Income, Active Income vs Passive Income, and Salary Structure. I sorted out all the ways money can come in and how the tax law groups them, worked through how much money it really takes to earn a passive income, and broke a CTC down step by step to see why the offer-letter number is bigger than the monthly salary. There are three new interactive diagrams too: a map of income sources, a passive income explorer, and a CTC breakdown where I can change the numbers myself. The glossary has grown with all the new terms.
+
+---
+
 date: 2026-12-16
 title: Day 1: Finance basics
 text: Started my finance notes. Six beginner lessons are up: What is Finance?, Understanding Money, What is Personal Finance?, Income, Expenses, Savings and Investments, Assets vs Liabilities, and Introduction to Financial Planning. Each one has worked examples in rupees, a quiz and a few interactive diagrams. Also added four calculators (monthly budget, savings goal, simple vs compound interest, and net worth) and the full course roadmap so I can see what's coming next.

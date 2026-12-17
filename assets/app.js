@@ -547,6 +547,78 @@
       draw();
     },
 
+    'income-types': el => {
+      const items = [
+        ['Salary', 'From a job', 'Active', 'Salaries', 'Monthly pay from an employer, plus things like bonus and allowances. Example: ₹50,000 a month credited on the 1st.'],
+        ['Business', 'From running a business', 'Active (mostly)', 'Profits and gains of business or profession', 'Profit from a shop, a factory or an online store. Example: a kirana shop sells goods worth ₹3,00,000 in a month, spends ₹2,60,000, and keeps ₹40,000 as profit.'],
+        ['Profession / freelance', 'From skills, billed per job', 'Active', 'Profits and gains of business or profession', 'Fees earned by doctors, lawyers, designers, tutors and freelancers. Example: a freelance designer bills ₹15,000 for a logo project.'],
+        ['Rent', 'From property I own', 'Passive (mostly)', 'Income from house property', 'Rent from a flat, a house or a shop I own. Example: a flat let out for ₹18,000 a month.'],
+        ['Interest', 'From lending money', 'Passive', 'Income from other sources', 'Interest from a savings account, a fixed deposit or bonds. Example: ₹2,00,000 in an FD at an example rate of 7% earns ₹14,000 in a year.'],
+        ['Dividends', 'From owning shares', 'Passive', 'Income from other sources', 'A part of a company’s profit paid to its shareholders. Example: 100 shares × ₹10 dividend per share = ₹1,000.'],
+        ['Capital gains', 'From selling at a profit', 'Passive (one-time)', 'Capital gains', 'Profit when I sell something like shares, mutual fund units, gold or land for more than I paid. Example: bought units for ₹50,000, sold for ₹65,000, gain = ₹15,000.']
+      ];
+      el.innerHTML = `<div class="dg-tree"><div class="dg-root"><b>My income</b><small>every rupee that comes in, from any source</small></div><div class="dg-stem"></div>
+        <div class="dg-branches">${items.map((it, i) => `<button type="button" class="dg-node" data-pick="${i}"><b>${it[0]}</b><span>${it[1]}</span></button>`).join('')}</div>
+        <div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a source to see an example, whether it is active or passive, and which tax head it falls under.</p></div>`;
+      pickList(el, items, it => { $('.dg-detail', el).innerHTML = `<b>${it[0]}:</b> ${it[4]}<p><b>Active or passive:</b> ${it[2]} · <b>Tax head:</b> ${it[3]}</p>`; });
+    },
+
+    'active-passive': el => {
+      const saved = S.calc['active-passive'] || { corpus: 1000000, rate: 7, expenses: 30000 };
+      el.innerHTML = `<div class="dg-controls three">
+          <label class="field"><span>Money invested</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="10000" name="corpus" value="${saved.corpus}"></div></label>
+          <label class="field"><span>Yearly income it pays (example rate)</span><div class="input-wrap"><input type="number" min="0" max="20" step="0.5" name="rate" value="${saved.rate}"><i>%</i></div></label>
+          <label class="field"><span>My monthly expenses</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="expenses" value="${saved.expenses}"></div></label>
+        </div><div class="dg-out" aria-live="polite"></div>`;
+      const run = () => {
+        const corpus = Math.max(0, num($('[name=corpus]', el).value)), rate = Math.max(0, num($('[name=rate]', el).value)), expenses = Math.max(0, num($('[name=expenses]', el).value));
+        S.calc['active-passive'] = { corpus, rate, expenses };
+        save();
+        const yearly = corpus * rate / 100, monthly = yearly / 12;
+        const cover = expenses > 0 ? Math.min(100, Math.round(monthly / expenses * 100)) : 0;
+        const needed = rate > 0 ? expenses * 12 / (rate / 100) : 0;
+        $('.dg-out', el).innerHTML = `<div class="stat-row">${statBox('Passive income a year', inr(yearly), 'accent')}${statBox('Passive income a month', inr(monthly))}${statBox('Share of my expenses it covers', cover + '%')}</div>
+          <div class="bar" role="img" aria-label="Share of expenses covered"><span style="width:${cover}%"></span></div>
+          <div class="formula-mini">Yearly income = ${inr(corpus)} × ${rate}% = <b>${inr(yearly)}</b><br>Monthly = ${inr(yearly)} ÷ 12 = <b>${inr(monthly)}</b><br>${rate > 0 ? `To cover all ${inr(expenses)} a month at ${rate}%: ${inr(expenses * 12)} ÷ ${rate}% = <b>${inr(needed)}</b> invested` : 'Enter a rate above 0 to see how much would be needed.'}</div>
+          <p class="small muted">The rate is only an example to show the maths. Real income from investments changes over time and is not guaranteed for most products.</p>`;
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'ctc-split': el => {
+      const saved = S.calc['ctc-split'] || { ctc: 900000, variable: 10, basic: 40, hra: 50, grat: 4.8 };
+      el.innerHTML = `<div class="dg-controls">
+          <label class="field"><span>CTC per year</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="10000" name="ctc" value="${saved.ctc}"></div></label>
+          <label class="field"><span>Variable pay: <b class="vv"></b>% of CTC</span><input type="range" min="0" max="30" name="variable" value="${saved.variable}"></label>
+          <label class="field"><span>Basic: <b class="bv"></b>% of CTC</span><input type="range" min="20" max="60" name="basic" value="${saved.basic}"></label>
+          <label class="field"><span>HRA: <b class="hv"></b>% of basic (company policy, example)</span><input type="range" min="0" max="60" step="5" name="hra" value="${saved.hra}"></label>
+          <label class="field"><span>Gratuity provision (example % of basic)</span><div class="input-wrap"><input type="number" min="0" max="10" step="0.1" name="grat" value="${saved.grat}"><i>%</i></div></label>
+        </div><div class="dg-out" aria-live="polite"></div>`;
+      const run = () => {
+        const ctc = Math.max(0, num($('[name=ctc]', el).value));
+        const variable = +$('[name=variable]', el).value, basicP = +$('[name=basic]', el).value, hraP = +$('[name=hra]', el).value;
+        const gratP = Math.max(0, num($('[name=grat]', el).value));
+        S.calc['ctc-split'] = { ctc, variable, basic: basicP, hra: hraP, grat: gratP };
+        save();
+        $('.vv', el).textContent = variable; $('.bv', el).textContent = basicP; $('.hv', el).textContent = hraP;
+        if (ctc <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a CTC to begin.</p>'; return; }
+        const vpay = ctc * variable / 100, fixed = ctc - vpay;
+        const basic = ctc * basicP / 100, hra = basic * hraP / 100, pf = basic * 0.12, grat = basic * gratP / 100;
+        const special = fixed - basic - hra - pf - grat;
+        const rows = [['Basic salary', basic, 'var(--c1)'], ['HRA', hra, 'var(--c3)'], ['Special allowance', Math.max(special, 0), 'var(--c2)'], ['Employer PF (12% of basic)', pf, 'var(--c4)'], ['Gratuity provision', grat, 'var(--muted)'], ['Variable pay', vpay, 'var(--accent)']];
+        const grossM = (basic + hra + Math.max(special, 0)) / 12, empPfM = pf / 12;
+        $('.dg-out', el).innerHTML = (special < 0 ? `<p class="msg bad">These percentages add up to more than the fixed pay. Lower the basic or HRA share.</p>` : '') +
+          donut(rows.map(r => ({ label: r[0], value: r[1], color: r[2] }))) +
+          `<div class="stat-row" style="margin-top:1rem">${statBox('Fixed pay a year', inr(fixed))}${statBox('Monthly gross (before deductions)', inr(grossM), 'accent')}${statBox('My own PF cut a month (12% of basic)', inr(empPfM))}</div>
+          <div class="table-wrap"><table><thead><tr><th>Part</th><th>Per year</th><th>Per month</th><th>Comes to me monthly?</th></tr></thead><tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${inr(r[1])}</td><td>${inr(r[1] / 12)}</td><td>${['Basic salary', 'HRA', 'Special allowance'].includes(r[0]) ? 'Yes, in salary' : r[0] === 'Variable pay' ? 'Only if paid, usually later' : 'No, set aside for later'}</td></tr>`).join('')}</tbody></table></div>
+          <div class="formula-mini">Fixed pay = CTC − Variable = ${inr(ctc)} − ${inr(vpay)} = <b>${inr(fixed)}</b><br>Special allowance = Fixed − Basic − HRA − Employer PF − Gratuity = <b>${inr(special)}</b><br>Monthly gross = (Basic + HRA + Special) ÷ 12 = <b>${inr(grossM)}</b></div>
+          <p class="small muted">Example only. Real offers split pay in their own way, PF may be worked out on a capped wage, and tax and other deductions come out of the monthly gross before money reaches the bank.</p>`;
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'planning-cycle': el => {
       const steps = [
         ['Know where I stand', 'Write down income, monthly expenses, savings, loans and net worth. A plan needs a starting point.'],
