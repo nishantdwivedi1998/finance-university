@@ -619,6 +619,102 @@
       run();
     },
 
+    'gross-vs-net': el => {
+      const saved = S.calc['gross-net'] || { gross: 65000, basic: 30000, pfMode: 'full', pt: 200, tds: 2500 };
+      el.innerHTML = `<div class="dg-controls">
+          <label class="field"><span>Monthly Gross Salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="gross" value="${saved.gross}"></div></label>
+          <label class="field"><span>Monthly Basic Salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="basic" value="${saved.basic}"></div></label>
+          <label class="field"><span>Employee EPF rule</span><select name="pfMode"><option value="full" ${saved.pfMode === 'full' ? 'selected' : ''}>12% of Basic</option><option value="capped" ${saved.pfMode === 'capped' ? 'selected' : ''}>Capped at ₹15,000 ceiling (₹1,800)</option><option value="none" ${saved.pfMode === 'none' ? 'selected' : ''}>No EPF (₹0)</option></select></label>
+          <label class="field"><span>Professional Tax (₹0–₹200/mo)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="300" step="50" name="pt" value="${saved.pt}"></div></label>
+          <label class="field"><span>Example Monthly TDS (income tax)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="tds" value="${saved.tds}"></div></label>
+        </div><div class="dg-out" aria-live="polite"></div>`;
+      const run = () => {
+        const gross = Math.max(0, num($('[name=gross]', el).value));
+        const basic = Math.min(gross, Math.max(0, num($('[name=basic]', el).value)));
+        const pfMode = $('[name=pfMode]', el).value;
+        const pt = Math.max(0, num($('[name=pt]', el).value));
+        const tds = Math.max(0, num($('[name=tds]', el).value));
+        S.calc['gross-net'] = { gross, basic, pfMode, pt, tds };
+        save();
+        if (gross <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a monthly gross salary to begin.</p>'; return; }
+        const epf = pfMode === 'full' ? Math.round(basic * 0.12) : pfMode === 'capped' ? Math.round(Math.min(basic, 15000) * 0.12) : 0;
+        const ded = epf + pt + tds;
+        const net = Math.max(0, gross - ded);
+        const keepPct = (net / gross * 100).toFixed(1);
+        const rows = [['Net Salary (reaches bank)', net, 'var(--c1)'], ['Employee EPF (saved for future)', epf, 'var(--c2)'], ['Income Tax TDS (example)', tds, 'var(--c4)'], ['Professional Tax', pt, 'var(--c3)']];
+        $('.dg-out', el).innerHTML = (ded > gross ? '<p class="msg bad">Deductions exceed monthly gross salary. Lower the example TDS or deductions.</p>' : '') +
+          donut(rows.map(r => ({ label: r[0], value: r[1], color: r[2] }))) +
+          `<div class="stat-row" style="margin-top:1rem">${statBox('Monthly Gross', inr(gross))}${statBox('Total Deductions', inr(ded))}${statBox('Monthly Net Salary', inr(net), 'accent')}${statBox('Share kept', keepPct + '%')}</div>
+          <div class="formula-mini">Net Salary = Gross − (EPF + PT + TDS) = ${inr(gross)} − (${inr(epf)} + ${inr(pt)} + ${inr(tds)}) = <b>${inr(net)}</b> a month (<b>${inr(net * 12)}</b> a year)</div>
+          <p class="small muted">EPF rate (12% of Basic, ₹15,000 statutory ceiling) and PT cap (₹2,500/year) reflect rules as of 18 Dec 2026; TDS shown is an example number.</p>`;
+      };
+      el.addEventListener('input', run);
+      el.addEventListener('change', run);
+      run();
+    },
+
+    'payslip-explorer': el => {
+      const items = [
+        ['Basic Salary', '+₹32,000', 'Earning · Steady', 'The core fixed part of pay. EPF and HRA percentages are usually calculated from Basic.'],
+        ['HRA (House Rent Allowance)', '+₹16,000', 'Earning · Steady', 'Allowance meant to help with house rent. Tax exemption rules apply under the old tax regime if I pay rent.'],
+        ['Special Allowance', '+₹18,000', 'Earning · Steady', 'The balancing fixed allowance that completes monthly Gross Salary. Fully taxable.'],
+        ['Broadband Reimbursement', '+₹1,200', 'Earning · Changes', 'Paid only in months when I submit an approved bill. Raises that month’s bank credit.'],
+        ['Employee EPF (12% of Basic)', '−₹3,840', 'Deduction · Steady', 'Cut from Gross, but deposited into my own EPF account for retirement — not lost money.'],
+        ['Professional Tax', '−₹200', 'Deduction · Mostly steady', 'State tax on salaried income (not levied in every state; capped at ₹2,500/year across India as of 18 Dec 2026).'],
+        ['Income Tax (TDS)', '−₹2,800', 'Deduction · Can change', 'Estimated monthly income tax deposited against my PAN. Can jump in bonus months or Jan–Mar if proofs are missed.'],
+        ['Meal Card & Office Cab', '−₹3,200', 'Facility · Steady', '₹2,200 loaded onto a meal card (usable for food/groceries) + ₹1,000 cab fee. Reduces bank cash, though the meal card still has value.']
+      ];
+      el.innerHTML = `<div class="dg-tree"><div class="dg-root"><b>Sample Indian Payslip</b><small>Gross ₹67,200 − Deductions ₹10,040 = <b>In-Hand ₹57,160</b></small></div><div class="dg-stem"></div>
+        <div class="dg-branches">${items.map((it, i) => `<button type="button" class="dg-node" data-pick="${i}"><b>${it[0]}</b><span>${it[1]}</span></button>`).join('')}</div>
+        <div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap any line on the payslip to see how it affects the final in-hand bank credit.</p></div>`;
+      const show = i => {
+        $$('.dg-node', el).forEach((b, j) => b.classList.toggle('active', j === i));
+        const it = items[i];
+        $('.dg-detail', el).innerHTML = `<b>${it[0]} (${it[1]})</b> <span class="badge">${it[2]}</span><p>${it[3]}</p>`;
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) show(+b.dataset.pick); });
+      show(0);
+    },
+
+    'budget-buckets': el => {
+      const saved = S.calc['budget-buckets'] || { income: 60000, fixed: 21500, variable: 11500, yearly: 36000, wants: 9000, savings: 15000 };
+      el.innerHTML = `<div class="dg-controls">
+          <label class="field"><span>Baseline Monthly In-Hand</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="income" value="${saved.income}"></div></label>
+          <label class="field"><span>Fixed Needs (rent, bills, EMIs)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="fixed" value="${saved.fixed}"></div></label>
+          <label class="field"><span>Variable Needs (groceries, commute)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="variable" value="${saved.variable}"></div></label>
+          <label class="field"><span>Yearly Irregular Costs (divided by 12)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="yearly" value="${saved.yearly}"></div></label>
+          <label class="field"><span>Wants (dining, hobbies, OTT)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="wants" value="${saved.wants}"></div></label>
+          <label class="field"><span>Savings & Investments (Pay Yourself First)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="savings" value="${saved.savings}"></div></label>
+        </div><div class="dg-out" aria-live="polite"></div>`;
+      const run = () => {
+        const income = Math.max(0, num($('[name=income]', el).value));
+        const fixed = Math.max(0, num($('[name=fixed]', el).value));
+        const variable = Math.max(0, num($('[name=variable]', el).value));
+        const yearly = Math.max(0, num($('[name=yearly]', el).value));
+        const wants = Math.max(0, num($('[name=wants]', el).value));
+        const savings = Math.max(0, num($('[name=savings]', el).value));
+        S.calc['budget-buckets'] = { income, fixed, variable, yearly, wants, savings };
+        save();
+        if (income <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a monthly in-hand salary to build your plan.</p>'; return; }
+        const sinking = Math.round(yearly / 12);
+        const total = fixed + variable + sinking + wants + savings;
+        const diff = income - total;
+        const savPct = (savings / income * 100).toFixed(1);
+        const rows = [['Fixed Needs', fixed, 'var(--c1)'], ['Variable Needs', variable, 'var(--c3)'], ['Sinking Fund (yearly ÷ 12)', sinking, 'var(--muted)'], ['Wants', wants, 'var(--c4)'], ['Savings & Investments', savings, 'var(--c2)']];
+        const statusMsg = diff === 0
+          ? '<p class="msg ok">Zero-based balance! Every rupee of in-hand income has a clear job.</p>'
+          : diff > 0
+            ? `<p class="msg ok">You have <b>${inr(diff)}</b> unassigned — you can add it to Savings or your Sinking Fund.</p>`
+            : `<p class="msg bad">Your plan is over budget by <b>${inr(-diff)}</b>. Trim Wants or Variable Needs to bring it back within In-Hand.</p>`;
+        $('.dg-out', el).innerHTML = statusMsg +
+          donut(rows.map(r => ({ label: r[0], value: r[1], color: r[2] }))) +
+          `<div class="stat-row" style="margin-top:1rem">${statBox('Monthly Sinking Fund', inr(sinking))}${statBox('Total Planned', inr(total))}${statBox(diff >= 0 ? 'Unassigned' : 'Over budget', inr(Math.abs(diff)), diff < 0 ? '' : 'accent')}${statBox('Savings rate', savPct + '%')}</div>
+          <div class="formula-mini">Monthly Sinking Fund = ${inr(yearly)} ÷ 12 = <b>${inr(sinking)}</b><br>Remaining = In-Hand (${inr(income)}) − Planned (${inr(total)}) = <b>${inr(diff)}</b></div>`;
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'planning-cycle': el => {
       const steps = [
         ['Know where I stand', 'Write down income, monthly expenses, savings, loans and net worth. A plan needs a starting point.'],

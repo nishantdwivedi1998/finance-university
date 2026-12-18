@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-18
+title: Day 3: Gross vs Net, In-Hand Salary, and Budgeting Fundamentals
+text: Day 3 is up with three new lessons: Gross Salary vs Net Salary, In-Hand Salary, and Budgeting Fundamentals. I worked through how deductions like EPF, professional tax and TDS turn gross pay into net pay, looked at why actual bank credits can still shift from month to month on a real Indian payslip, and kicked off the Budgeting and Saving chapter with a five-bucket monthly plan and sinking funds for yearly costs. There are three new interactive tools too: a Gross-to-Net breakdown, a clickable Indian payslip explorer, and a monthly budget bucket planner. All the new terms are in the glossary.
+
+---
+
 date: 2026-12-17
 title: Day 2: Income and salary
 text: Day 2 is up with three new lessons: Types of Income, Active Income vs Passive Income, and Salary Structure. I sorted out all the ways money can come in and how the tax law groups them, worked through how much money it really takes to earn a passive income, and broke a CTC down step by step to see why the offer-letter number is bigger than the monthly salary. There are three new interactive diagrams too: a map of income sources, a passive income explorer, and a CTC breakdown where I can change the numbers myself. The glossary has grown with all the new terms.
