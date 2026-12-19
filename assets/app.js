@@ -715,6 +715,89 @@
       run();
     },
 
+    'rule-variants': el => {
+      const presets = [
+        { name: 'Classic 50/30/20', n: 50, w: 30, s: 20, note: 'Balanced starting point for independent earners in moderate-rent cities.' },
+        { name: 'High-Rent Metro (60/20/20)', n: 60, w: 20, s: 20, note: 'Realistic for Mumbai, Bengaluru, NCR or supporting parents — protects the 20% savings floor by trimming Wants.' },
+        { name: 'Living with Parents (30/25/45)', n: 30, w: 25, s: 45, note: 'Turns low fixed costs into a huge early head start on emergency funds and long-term investments.' },
+        { name: 'Debt Payoff Sprint (50/15/35)', n: 50, w: 15, s: 35, note: 'Directs 35% into clearing costly loans faster while keeping 15% Wants so the plan stays sustainable.' }
+      ];
+      const saved = S.calc['rule-variants'] || { income: 60000, idx: 0 };
+      let idx = Math.min(presets.length - 1, Math.max(0, Number(saved.idx) || 0));
+      el.innerHTML = '<div class="dg-controls">' +
+        '<label class="field"><span>Baseline Monthly In-Hand Salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="income" value="' + saved.income + '"></div></label>' +
+        '</div><div class="dg-branches" style="margin-bottom:1rem">' +
+        presets.map((p, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + p.name + '</b><span>' + p.n + '% / ' + p.w + '% / ' + p.s + '%</span></button>').join('') +
+        '</div><div class="dg-out" aria-live="polite"></div>';
+      const run = () => {
+        const income = Math.max(0, num($('[name=income]', el).value));
+        S.calc['rule-variants'] = { income, idx };
+        save();
+        $$('.dg-node', el).forEach((b, j) => b.classList.toggle('active', j === idx));
+        const p = presets[idx];
+        if (income <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a monthly in-hand salary to compare splits.</p>'; return; }
+        const needs = Math.round(income * p.n / 100);
+        const wants = Math.round(income * p.w / 100);
+        const savings = income - needs - wants;
+        $('.dg-out', el).innerHTML = '<p class="msg ok"><b>' + p.name + ':</b> ' + p.note + '</p>' +
+          donut([
+            { label: 'Needs (' + p.n + '%)', value: needs, color: 'var(--c1)' },
+            { label: 'Wants (' + p.w + '%)', value: wants, color: 'var(--c4)' },
+            { label: 'Savings & Extra Debt (' + p.s + '%)', value: savings, color: 'var(--c2)' }
+          ]) +
+          '<div class="stat-row" style="margin-top:1rem">' + statBox('Needs (' + p.n + '%)', inr(needs)) + statBox('Wants (' + p.w + '%)', inr(wants)) + statBox('Savings (' + p.s + '%)', inr(savings), 'accent') + statBox('Yearly Savings', inr(savings * 12)) + '</div>' +
+          '<div class="formula-mini">Monthly Savings = ' + inr(income) + ' × ' + p.s + '% = <b>' + inr(savings) + '</b> · Over 12 months = <b>' + inr(savings * 12) + '</b></div>';
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { idx = +b.dataset.pick; run(); } });
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'expense-leaks': el => {
+      const saved = S.calc['expense-leaks'] || { income: 55000, coffee: 100, delivery: 1800, quick: 1500, subs: 1200, cabs: 1200 };
+      el.innerHTML = '<div class="dg-controls">' +
+        '<label class="field"><span>Monthly In-Hand Salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="income" value="' + saved.income + '"></div></label>' +
+        '<label class="field"><span>Daily chai / coffee / snacks (× 22 workdays)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="10" name="coffee" value="' + saved.coffee + '"></div></label>' +
+        '<label class="field"><span>Food delivery fees & cravings / month</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="100" name="delivery" value="' + saved.delivery + '"></div></label>' +
+        '<label class="field"><span>Impulse UPI & quick-commerce add-ons / month</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="100" name="quick" value="' + saved.quick + '"></div></label>' +
+        '<label class="field"><span>Unused OTT / app / gym subscriptions / month</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="100" name="subs" value="' + saved.subs + '"></div></label>' +
+        '<label class="field"><span>Extra cab / auto upgrades / month</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="100" name="cabs" value="' + saved.cabs + '"></div></label>' +
+        '</div><div class="dg-out" aria-live="polite"></div>';
+      const run = () => {
+        const income = Math.max(0, num($('[name=income]', el).value));
+        const coffee = Math.max(0, num($('[name=coffee]', el).value));
+        const delivery = Math.max(0, num($('[name=delivery]', el).value));
+        const quick = Math.max(0, num($('[name=quick]', el).value));
+        const subs = Math.max(0, num($('[name=subs]', el).value));
+        const cabs = Math.max(0, num($('[name=cabs]', el).value));
+        S.calc['expense-leaks'] = { income, coffee, delivery, quick, subs, cabs };
+        save();
+        const coffeeM = coffee * 22;
+        const rows = [
+          ['Chai / coffee / snacks (22 days)', coffeeM, 'var(--c1)'],
+          ['Food delivery fees & cravings', delivery, 'var(--c4)'],
+          ['Impulse UPI & quick-commerce', quick, 'var(--c3)'],
+          ['Unused subscriptions', subs, 'var(--muted)'],
+          ['Extra cab / auto upgrades', cabs, 'var(--c2)']
+        ];
+        const monthly = rows.reduce((a, r) => a + r[1], 0);
+        const yearly = monthly * 12;
+        const cutHalf = Math.round(yearly / 2);
+        const pct = income > 0 ? (monthly / income * 100).toFixed(1) : '0.0';
+        const statusMsg = monthly === 0
+          ? '<p class="msg ok">Zero leaks entered — enter your real numbers above to see their yearly total.</p>'
+          : '<p class="msg warn">These small habits add up to <b>' + inr(monthly) + '/month</b> (' + pct + '% of in-hand) — that is <b>' + inr(yearly) + '</b> every year. Cutting just half saves <b>' + inr(cutHalf) + '/year</b>.</p>';
+        $('.dg-out', el).innerHTML = statusMsg +
+          donut(rows.map(r => ({ label: r[0], value: r[1], color: r[2] }))) +
+          '<div class="stat-row" style="margin-top:1rem">' + statBox('Monthly Leak', inr(monthly)) + statBox('Yearly Leak (× 12)', inr(yearly), 'accent') + statBox('Share of In-Hand', pct + '%') + statBox('Saved if cut by 50%', inr(cutHalf)) + '</div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Habit</th><th>Per Month</th><th>Per Year (× 12)</th></tr></thead><tbody>' +
+          rows.map(r => '<tr><td>' + r[0] + '</td><td>' + inr(r[1]) + '</td><td>' + inr(r[1] * 12) + '</td></tr>').join('') +
+          '<tr><td><b>Total</b></td><td><b>' + inr(monthly) + '</b></td><td><b>' + inr(yearly) + '</b></td></tr></tbody></table></div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'planning-cycle': el => {
       const steps = [
         ['Know where I stand', 'Write down income, monthly expenses, savings, loans and net worth. A plan needs a starting point.'],
