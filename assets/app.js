@@ -394,8 +394,48 @@
         draw();
       }
     }
+,
+    'emergency-fund': {
+      title: 'Emergency Fund',
+      blurb: 'Calculate how big my cash safety net should be based on essential monthly expenses, see how many months are covered today, and plan how fast to build it.',
+      lesson: 'emergency-funds',
+      render: el => simpleCalc(el, 'emergency-fund', [
+        { k: 'essentials', label: 'Monthly essential expenses (Needs)', def: 35000, pre: '₹', step: 1000 },
+        { k: 'months', label: 'Target months of cover', def: 6, post: 'months', step: 1, min: 1 },
+        { k: 'saved', label: 'Already saved for emergencies', def: 50000, pre: '₹', step: 1000 },
+        { k: 'monthly', label: 'I can set aside each month', def: 15000, pre: '₹', step: 500 }
+      ], v => {
+        if (v.essentials <= 0) return '<p class="muted">Enter monthly essential expenses (rent, groceries, bills, EMIs) to calculate your target.</p>';
+        const targetMonths = Math.max(1, v.months);
+        const target = v.essentials * targetMonths;
+        const saved = Math.max(0, v.saved);
+        const left = Math.max(target - saved, 0);
+        const pct = target > 0 ? Math.min(100, Math.round(saved / target * 100)) : 0;
+        const coveredNow = (saved / v.essentials).toFixed(1);
+        const monthsToGo = left === 0 ? 0 : (v.monthly > 0 ? Math.ceil(left / v.monthly) : null);
+        const yrs = m => m === 0 ? 'Funded!' : (m >= 12 ? Math.floor(m / 12) + ' yr ' + (m % 12) + ' mo' : m + ' months');
+        const tier1Months = Math.min(targetMonths, targetMonths >= 6 ? 2 : 1);
+        const tier1 = Math.round(v.essentials * tier1Months);
+        const tier2 = Math.max(0, target - tier1);
+        const msg = left === 0
+          ? '<p class="msg good">My emergency fund is <b>fully funded</b> at ' + coveredNow + ' months of essential expenses. Keep it safe, liquid, and separate from daily spending.</p>'
+          : '<p class="msg warn">I have <b>' + coveredNow + ' months</b> covered today and need <b>' + inr(left) + '</b> more to reach my ' + targetMonths + '-month target.' + (monthsToGo != null ? ' At ' + inr(v.monthly) + '/month, I will get there in <b>' + yrs(monthsToGo) + '</b>.' : '') + '</p>';
+        return '<div class="stat-row">' +
+          statBox('Target Fund', inr(target), 'accent') +
+          statBox('Still to Build', inr(left)) +
+          statBox('Covered Today', coveredNow + ' mo') +
+          statBox('Time to Target', monthsToGo == null ? '—' : yrs(monthsToGo)) +
+          '</div>' + msg +
+          '<p class="small muted">Funded: ' + pct + '% of target</p>' + bar(pct) +
+          '<div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>Parking Tier</th><th>Suggested Share</th><th>Target Amount</th><th>Where to Keep It</th></tr></thead><tbody>' +
+          '<tr><td>Tier 1 (Instant)</td><td>' + tier1Months + ' month' + (tier1Months > 1 ? 's' : '') + '</td><td>' + inr(tier1) + '</td><td>Dedicated savings account + small home cash</td></tr>' +
+          '<tr><td>Tier 2 (Fast)</td><td>' + Math.max(0, targetMonths - tier1Months) + ' months</td><td>' + inr(tier2) + '</td><td>Sweep-in / breakable FD or liquid mutual fund</td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="formula-mini">Target = Essentials (' + inr(v.essentials) + ') × ' + targetMonths + ' months = <b>' + inr(target) + '</b><br>Current cover = ' + inr(saved) + ' ÷ ' + inr(v.essentials) + ' = <b>' + coveredNow + ' months</b></div>';
+      })
+    }
   };
-  const COMING_CALCS = ['Emergency Fund', 'SIP', 'Lumpsum', 'EMI', 'Loan Interest', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
+  const COMING_CALCS = ['SIP', 'Lumpsum', 'EMI', 'Loan Interest', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
 
   /* ---------- diagrams ---------- */
   function pickList(el, items, render) {
@@ -824,6 +864,99 @@
       show(0);
       const timer = setInterval(() => { if (auto) show((cur + 1) % steps.length); }, 3500);
       cleanups.push(() => clearInterval(timer));
+    },
+
+    'saving-strategies': el => {
+      const presets = [
+        { name: "Save What's Left (6%)", start: 6, step: 0, note: 'Typical leftover result when all salary stays in one daily UPI account.' },
+        { name: 'Pay Yourself First (20%)', start: 20, step: 0, note: 'Automating 20% on salary day immediately triples total cash saved.' },
+        { name: 'PYF + Yearly Step-Up (20%, +3%/yr)', start: 20, step: 3, note: 'Saving part of every annual hike lifts your savings rate without squeezing lifestyle.' },
+        { name: 'High Early Saver (35%, +3%/yr)', start: 35, step: 3, note: 'Ideal when living with parents or keeping fixed rent low in early career.' }
+      ];
+      const saved = S.calc['saving-strategies'] || { salary: 60000, hike: 8, idx: 2 };
+      let idx = Math.min(presets.length - 1, Math.max(0, Number(saved.idx) || 0));
+      el.innerHTML = '<div class="dg-controls">' +
+        '<label class="field"><span>Starting Monthly In-Hand Salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="salary" value="' + saved.salary + '"></div></label>' +
+        '<label class="field"><span>Example Annual Salary Hike</span><div class="input-wrap"><input type="number" min="0" max="50" step="1" name="hike" value="' + saved.hike + '"><i>%</i></div></label>' +
+        '</div><div class="dg-branches" style="margin-bottom:1rem">' +
+        presets.map((p, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + p.name + '</b><span>' + p.start + '% start' + (p.step ? ' · +' + p.step + '%/yr' : ' · flat') + '</span></button>').join('') +
+        '</div><div class="dg-out" aria-live="polite"></div>';
+      const run = () => {
+        const salary = Math.max(0, num($('[name=salary]', el).value));
+        const hike = Math.min(50, Math.max(0, num($('[name=hike]', el).value)));
+        S.calc['saving-strategies'] = { salary, hike, idx };
+        save();
+        $$('.dg-node', el).forEach((b, j) => b.classList.toggle('active', j === idx));
+        if (salary <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a starting monthly in-hand salary to compare 5-year savings.</p>'; return; }
+        const p = presets[idx];
+        const rows = [];
+        let total = 0, baseline = 0;
+        for (let y = 0; y < 5; y++) {
+          const sal = Math.round(salary * Math.pow(1 + hike / 100, y));
+          const rate = Math.min(80, p.start + p.step * y);
+          const mSav = Math.round(sal * rate / 100);
+          const ySav = mSav * 12;
+          total += ySav;
+          baseline += Math.round(sal * 0.06) * 12;
+          rows.push({ yr: y + 1, sal, rate, mSav, ySav, mSpend: sal - mSav });
+        }
+        const extra = total - baseline;
+        $('.dg-out', el).innerHTML = '<p class="msg ok"><b>' + p.name + ':</b> ' + p.note + '</p>' +
+          '<div class="stat-row">' +
+          statBox('5-Year Total Saved', inr(total), 'accent') +
+          statBox('Vs 6% Leftover Baseline', (extra >= 0 ? '+' : '−') + inr(Math.abs(extra))) +
+          statBox('Year 5 Monthly Saved', inr(rows[4].mSav)) +
+          statBox('Year 5 Spendable / mo', inr(rows[4].mSpend)) +
+          '</div>' +
+          '<div class="table-wrap" style="margin-top:1rem"><table><thead><tr><th>Year</th><th>Monthly In-Hand</th><th>Savings %</th><th>Saved / Month</th><th>Saved / Year</th></tr></thead><tbody>' +
+          rows.map(r => '<tr><td>Year ' + r.yr + '</td><td>' + inr(r.sal) + '</td><td>' + r.rate + '%</td><td>' + inr(r.mSav) + '</td><td>' + inr(r.ySav) + '</td></tr>').join('') +
+          '</tbody></table></div>' +
+          '<div class="formula-mini">Shows pure principal saved over 5 years before any bank interest or investment returns (example hike: ' + hike + '%/yr).</div>';
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { idx = +b.dataset.pick; run(); } });
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'emergency-tiers': el => {
+      const profiles = [
+        { name: 'Single, Stable Salaried', months: 6, t1: 1.5, note: 'A 6-month buffer covers job-switch gaps comfortably without touching long-term investments.' },
+        { name: 'Dual-Income Household', months: 4, t1: 1, note: 'Two independent salaries in different industries lower single-job risk; 3–6 months is usually enough.' },
+        { name: 'Single Earner + Dependents', months: 9, t1: 2, note: 'When parents, a spouse or children rely on one paycheque, a 6–9 month cushion protects the whole family.' },
+        { name: 'Freelancer / Variable Income', months: 12, t1: 2, note: 'Irregular client cycles and dry spells call for 9–12 months of essential expenses parked safely.' }
+      ];
+      const saved = S.calc['emergency-tiers'] || { essentials: 35000, idx: 0 };
+      let idx = Math.min(profiles.length - 1, Math.max(0, Number(saved.idx) || 0));
+      el.innerHTML = '<div class="dg-controls">' +
+        '<label class="field"><span>Monthly Essential Expenses (Needs)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="essentials" value="' + saved.essentials + '"></div></label>' +
+        '</div><div class="dg-branches" style="margin-bottom:1rem">' +
+        profiles.map((p, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + p.name + '</b><span>' + p.months + ' months target</span></button>').join('') +
+        '</div><div class="dg-out" aria-live="polite"></div>';
+      const run = () => {
+        const ess = Math.max(0, num($('[name=essentials]', el).value));
+        S.calc['emergency-tiers'] = { essentials: ess, idx };
+        save();
+        $$('.dg-node', el).forEach((b, j) => b.classList.toggle('active', j === idx));
+        const p = profiles[idx];
+        if (ess <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter monthly essential expenses to size your two-tier emergency fund.</p>'; return; }
+        const target = Math.round(ess * p.months);
+        const tier1 = Math.round(ess * p.t1);
+        const tier2 = target - tier1;
+        $('.dg-out', el).innerHTML = '<p class="msg ok"><b>' + p.name + ' (' + p.months + ' months):</b> ' + p.note + '</p>' +
+          donut([
+            { label: 'Tier 1: Instant Savings Account (' + p.t1 + ' mo)', value: tier1, color: 'var(--c1)' },
+            { label: 'Tier 2: Sweep-in FD / Liquid Fund (' + (p.months - p.t1) + ' mo)', value: tier2, color: 'var(--c2)' }
+          ]) +
+          '<div class="stat-row" style="margin-top:1rem">' +
+          statBox('Recommended Target', inr(target), 'accent') +
+          statBox('Tier 1 (Instant)', inr(tier1)) +
+          statBox('Tier 2 (Fast Access)', inr(tier2)) +
+          '</div>' +
+          '<div class="formula-mini">Target = ' + inr(ess) + ' × ' + p.months + ' months = <b>' + inr(target) + '</b> (Tier 1: ' + inr(tier1) + ' + Tier 2: ' + inr(tier2) + ')</div>';
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { idx = +b.dataset.pick; run(); } });
+      el.addEventListener('input', run);
+      run();
     }
   };
 
