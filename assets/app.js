@@ -957,6 +957,103 @@
       el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { idx = +b.dataset.pick; run(); } });
       el.addEventListener('input', run);
       run();
+    },
+    'dicgc-coverage': el => {
+      const LIMIT = 500000;
+      const saved = S.calc['dicgc-coverage'] || { a1: 500000, a2: 300000, b: 250000 };
+      const field = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="10000" name="' + name + '" value="' + val + '"></div></label>';
+      el.innerHTML = '<div class="dg-controls three">' +
+        field('a1', 'Bank A — Branch 1 (savings)', saved.a1) +
+        field('a2', 'Bank A — Branch 2 (FD / RD)', saved.a2) +
+        field('b', 'Bank B — savings', saved.b) +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Balances include interest. DICGC cover: up to ₹5,00,000 per depositor per bank, principal and interest together (as of 21 December 2026).</p>';
+      const bar = (label, total, insured) => {
+        const pct = total > 0 ? Math.round(insured / total * 100) : 0;
+        return '<div style="margin:.6rem 0"><div style="display:flex;justify-content:space-between;font-size:.88rem"><span>' + label + '</span><span>' + inr(total) + '</span></div>' +
+          '<div class="bar" title="Insured ' + pct + '%"><span style="width:' + pct + '%;background:var(--good, var(--accent))"></span></div>' +
+          '<div class="small muted">Insured ' + inr(insured) + ' · Not covered ' + inr(total - insured) + '</div></div>';
+      };
+      const run = () => {
+        const a1 = Math.max(0, num($('[name=a1]', el).value));
+        const a2 = Math.max(0, num($('[name=a2]', el).value));
+        const b = Math.max(0, num($('[name=b]', el).value));
+        S.calc['dicgc-coverage'] = { a1, a2, b };
+        save();
+        const bankA = a1 + a2;
+        const insA = Math.min(LIMIT, bankA);
+        const insB = Math.min(LIMIT, b);
+        const total = bankA + b;
+        const insured = insA + insB;
+        const gap = total - insured;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' +
+          statBox('Total Deposits', inr(total)) +
+          statBox('Total Insured', inr(insured), 'accent') +
+          statBox('Not Covered', inr(gap), gap > 0 ? 'bad' : '') +
+          '</div>' +
+          bar('Bank A (both branches added: ' + inr(a1) + ' + ' + inr(a2) + ')', bankA, insA) +
+          bar('Bank B', b, insB) +
+          '<div class="table-wrap" style="margin-top:.8rem"><table><thead><tr><th>Bank</th><th>Total in bank</th><th>Insured</th><th>Not covered</th></tr></thead><tbody>' +
+          '<tr><td>Bank A</td><td>' + inr(bankA) + '</td><td>' + inr(insA) + '</td><td>' + inr(bankA - insA) + '</td></tr>' +
+          '<tr><td>Bank B</td><td>' + inr(b) + '</td><td>' + inr(insB) + '</td><td>' + inr(b - insB) + '</td></tr>' +
+          '<tr><td><b>Total</b></td><td><b>' + inr(total) + '</b></td><td><b>' + inr(insured) + '</b></td><td><b>' + inr(gap) + '</b></td></tr>' +
+          '</tbody></table></div>' +
+          '<p class="msg ' + (gap > 0 ? 'warn' : 'good') + '">' + (gap > 0
+            ? 'Two branches of the same bank do <b>not</b> double the cover. ' + inr(gap) + ' is above the ₹5,00,000 limit for its bank. Spreading deposits so that no single bank holds more than ₹5,00,000 keeps everything insured.'
+            : 'Every rupee is within the ₹5,00,000 limit of its own bank, so the full ' + inr(total) + ' is insured.') + '</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'savings-daily-balance': el => {
+      const saved = S.calc['savings-daily-balance'] || { b1: 40000, d1: 20, b2: 10000, rate: 3, days: 30, amb: 10000 };
+      const money = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="' + name + '" value="' + val + '"></div></label>';
+      const plain = (name, label, val, extra) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><input type="number" min="0" step="1" name="' + name + '" value="' + val + '">' + (extra || '') + '</div></label>';
+      el.innerHTML = '<div class="dg-controls three">' +
+        plain('days', 'Days in the month', saved.days) +
+        money('b1', 'Closing balance in the first part', saved.b1) +
+        plain('d1', 'Days at that balance', saved.d1) +
+        money('b2', 'Closing balance in the rest of the month', saved.b2) +
+        '<label class="field"><span>Example interest rate (per year)</span><div class="input-wrap"><input type="number" min="0" max="15" step="0.25" name="rate" value="' + saved.rate + '"><i>%</i></div></label>' +
+        money('amb', 'Required Average Monthly Balance', saved.amb) +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example only: interest = daily product × rate ÷ 365. Real bank rates and day-count rules can differ.</p>';
+      const run = () => {
+        const days = Math.min(31, Math.max(28, Math.round(num($('[name=days]', el).value)) || 30));
+        const b1 = Math.max(0, num($('[name=b1]', el).value));
+        const d1 = Math.min(days, Math.max(0, Math.round(num($('[name=d1]', el).value))));
+        const b2 = Math.max(0, num($('[name=b2]', el).value));
+        const d2 = days - d1;
+        const rate = Math.min(15, Math.max(0, num($('[name=rate]', el).value)));
+        const req = Math.max(0, num($('[name=amb]', el).value));
+        S.calc['savings-daily-balance'] = { b1, d1, b2, rate, days, amb: req };
+        save();
+        const p1 = b1 * d1, p2 = b2 * d2;
+        const product = p1 + p2;
+        const interest = product * rate / 100 / 365;
+        const avg = product / days;
+        const short = Math.max(0, req - avg);
+        const rs = n => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const maxB = Math.max(b1, b2, 1);
+        const seg = (b, d) => d > 0 ? '<div title="' + d + ' days at ' + inr(b) + '" style="flex:' + d + ';display:flex;align-items:flex-end;padding:0 1px"><div style="width:100%;height:' + Math.max(4, Math.round(b / maxB * 90)) + 'px;background:var(--accent);border-radius:4px 4px 0 0;opacity:' + (b === maxB ? 1 : 0.6) + '"></div></div>' : '';
+        $('.dg-out', el).innerHTML =
+          '<div style="display:flex;align-items:flex-end;height:100px;border-bottom:2px solid var(--line);margin:.5rem 0 .3rem">' + seg(b1, d1) + seg(b2, d2) + '</div>' +
+          '<div class="small muted" style="margin-bottom:.8rem">' + (d1 ? 'Days 1–' + d1 + ': ' + inr(b1) : '') + (d1 && d2 ? ' · ' : '') + (d2 ? 'Days ' + (d1 + 1) + '–' + days + ': ' + inr(b2) : '') + '</div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Period</th><th>Closing balance</th><th>Days</th><th>Balance × Days</th></tr></thead><tbody>' +
+          '<tr><td>First part</td><td>' + inr(b1) + '</td><td>' + d1 + '</td><td>' + inr(p1) + '</td></tr>' +
+          '<tr><td>Rest of month</td><td>' + inr(b2) + '</td><td>' + d2 + '</td><td>' + inr(p2) + '</td></tr>' +
+          '<tr><td><b>Daily product</b></td><td></td><td>' + days + '</td><td><b>' + inr(product) + '</b></td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="stat-row" style="margin-top:1rem">' +
+          statBox('Interest for the month', rs(interest), 'accent') +
+          statBox('Average Monthly Balance', rs(avg)) +
+          statBox(short > 0 ? 'AMB Shortfall' : 'AMB Status', short > 0 ? rs(short) + ' below' : 'Met', short > 0 ? 'bad' : '') +
+          '</div>' +
+          '<div class="formula-mini">Interest = ' + inr(product) + ' × ' + rate + '% ÷ 365 = <b>' + rs(interest) + '</b> · AMB = ' + inr(product) + ' ÷ ' + days + ' = <b>' + rs(avg) + '</b>' + (req > 0 ? ' (required ' + inr(req) + ')' : '') + '</div>';
+      };
+      el.addEventListener('input', run);
+      run();
     }
   };
 

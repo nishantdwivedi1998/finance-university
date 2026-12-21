@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-21
+title: Day 6: Bank Accounts and Savings Accounts
+text: Day 6 is up, starting the Banking chapter with two new lessons: Bank Accounts and Savings Accounts. I went through the main types of bank accounts in India, what KYC, IFSC, MICR and a nominee mean, and how deposit insurance covers up to ₹5 lakh per depositor per bank, including why two branches of the same bank do not double the cover. Then I worked out savings interest step by step on the daily closing balance, saw how the Average Monthly Balance decides minimum-balance charges, and compared regular, salary, zero-balance and sweep-in savings accounts. There are two new interactive tools too: a deposit insurance checker and a daily balance and average monthly balance visualiser. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-20
 title: Day 5: Saving Strategies and Emergency Funds
 text: Day 5 is up, wrapping up the Budgeting and Saving chapter with two new lessons: Saving Strategies and Emergency Funds. I put together practical systems to save without relying on willpower — like paying myself first on salary day, automating transfers, stepping up savings after every raise, and setting rules for bonuses — and mapped out how to size, build and park a proper 3-to-12-month emergency fund in India. I also added the new Emergency Fund calculator and two interactive explorers (a 5-year saving strategy simulator and a two-tier emergency fund planner). All the new terms are now in the glossary.
