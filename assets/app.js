@@ -434,6 +434,87 @@
           '<div class="formula-mini">Target = Essentials (' + inr(v.essentials) + ') × ' + targetMonths + ' months = <b>' + inr(target) + '</b><br>Current cover = ' + inr(saved) + ' ÷ ' + inr(v.essentials) + ' = <b>' + coveredNow + ' months</b></div>';
       })
     }
+,
+    'fd-rd': {
+      title: 'FD & RD Calculator',
+      blurb: 'Calculate Fixed Deposit (lump sum) and Recurring Deposit (monthly) maturity values with Indian quarterly compounding, plus post-tax interest at my tax slab.',
+      lesson: 'fixed-deposits',
+      render: el => {
+        const def = { mode: 'fd', amount: 200000, rate: 7, months: 36, tax: 20 };
+        let st = Object.assign({}, def, S.calc['fd-rd'] || {});
+        const draw = () => {
+          const isFd = st.mode === 'fd';
+          el.innerHTML = '<div class="dg-row" style="margin-bottom:.8rem">' +
+            '<button type="button" class="dg-node' + (isFd ? ' active' : '') + '" data-pick="fd">Fixed Deposit (FD)</button>' +
+            '<button type="button" class="dg-node' + (!isFd ? ' active' : '') + '" data-pick="rd">Recurring Deposit (RD)</button>' +
+            '</div>' +
+            '<div class="dg-controls">' +
+            '<label class="field"><span>' + (isFd ? 'Lump-sum deposit (₹)' : 'Monthly deposit (₹)') + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="' + (isFd ? 10000 : 500) + '" name="amount" value="' + st.amount + '"></div></label>' +
+            '<label class="field"><span>Annual interest rate (%)</span><div class="input-wrap"><input type="number" min="0" max="20" step="0.25" name="rate" value="' + st.rate + '"><i>%</i></div></label>' +
+            '<label class="field"><span>Tenure (months)</span><div class="input-wrap"><input type="number" min="1" max="120" step="3" name="months" value="' + st.months + '"><i>mo</i></div></label>' +
+            '<label class="field"><span>My income tax slab (%)</span><div class="input-wrap"><input type="number" min="0" max="30" step="5" name="tax" value="' + st.tax + '"><i>%</i></div></label>' +
+            '</div><div class="calc-out" aria-live="polite"></div>' +
+            '<p class="small muted">Uses standard Indian bank quarterly compounding. Interest rates shown are examples.</p>';
+          out();
+        };
+        const out = () => {
+          S.calc['fd-rd'] = st; save();
+          const amt = Math.max(0, num(st.amount));
+          const r = Math.max(0, num(st.rate)) / 100;
+          const m = Math.max(1, Math.round(num(st.months) || 1));
+          const taxPct = Math.min(40, Math.max(0, num(st.tax)));
+          if (amt <= 0) { $('.calc-out', el).innerHTML = '<p class="muted">Enter a deposit amount above ₹0 to calculate maturity value.</p>'; return; }
+          let invested = 0, maturity = 0;
+          if (st.mode === 'fd') {
+            invested = amt;
+            maturity = amt * Math.pow(1 + r / 4, (m / 12) * 4);
+          } else {
+            invested = amt * m;
+            for (let i = 1; i <= m; i++) {
+              const rem = m - i + 1;
+              maturity += amt * Math.pow(1 + r / 4, rem / 3);
+            }
+          }
+          const grossInt = Math.max(0, maturity - invested);
+          const taxAmt = grossInt * (taxPct / 100);
+          const netInt = grossInt - taxAmt;
+          const netMat = invested + netInt;
+          const effYield = (Math.pow(1 + r / 4, 4) - 1) * 100;
+          const postTaxYield = effYield * (1 - taxPct / 100);
+          const intShare = maturity > 0 ? Math.round(grossInt / maturity * 100) : 0;
+          $('.calc-out', el).innerHTML = '<div class="stat-row">' +
+            statBox('Total Deposited', inr(Math.round(invested))) +
+            statBox('Gross Interest', inr(Math.round(grossInt))) +
+            statBox('Maturity Value', inr(Math.round(maturity)), 'accent') +
+            statBox('After ' + taxPct + '% Tax', inr(Math.round(netMat))) +
+            '</div>' +
+            donut([
+              { label: 'Total Deposited', value: Math.round(invested), color: 'var(--c1)' },
+              { label: 'Post-Tax Interest', value: Math.round(netInt), color: 'var(--c2)' },
+              ...(taxAmt > 0 ? [{ label: 'Estimated Tax (' + taxPct + '%)', value: Math.round(taxAmt), color: 'var(--c3)' }] : [])
+            ]) +
+            '<p class="small muted">Effective annual yield (quarterly compounding): <b>' + effYield.toFixed(2) + '%</b> · Post-tax effective yield: <b>' + postTaxYield.toFixed(2) + '%</b> · Interest is <b>' + intShare + '%</b> of maturity value.</p>';
+        };
+        el.addEventListener('click', e => {
+          const b = e.target.closest('[data-pick]');
+          if (!b) return;
+          const nextMode = b.dataset.pick;
+          if (nextMode !== st.mode) {
+            st.mode = nextMode;
+            st.amount = nextMode === 'fd' ? 200000 : 5000;
+            st.months = nextMode === 'fd' ? 36 : 12;
+            draw();
+          }
+        });
+        el.addEventListener('input', e => {
+          const t = e.target;
+          if (!t.name) return;
+          st[t.name] = num(t.value);
+          out();
+        });
+        draw();
+      }
+    }
   };
   const COMING_CALCS = ['SIP', 'Lumpsum', 'EMI', 'Loan Interest', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
 
@@ -1051,6 +1132,90 @@
           statBox(short > 0 ? 'AMB Shortfall' : 'AMB Status', short > 0 ? rs(short) + ' below' : 'Met', short > 0 ? 'bad' : '') +
           '</div>' +
           '<div class="formula-mini">Interest = ' + inr(product) + ' × ' + rate + '% ÷ 365 = <b>' + rs(interest) + '</b> · AMB = ' + inr(product) + ' ÷ ' + days + ' = <b>' + rs(avg) + '</b>' + (req > 0 ? ' (required ' + inr(req) + ')' : '') + '</div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    }
+,
+
+    'fd-ladder': el => {
+      const saved = S.calc['fd-ladder'] || { total: 300000, rate: 7, tax: 20, infl: 5.5 };
+      const field = (name, label, val, pre, post, step) => '<label class="field"><span>' + label + '</span><div class="input-wrap">' + (pre ? '<i>' + pre + '</i>' : '') + '<input type="number" min="0" step="' + step + '" name="' + name + '" value="' + val + '">' + (post ? '<i>' + post + '</i>' : '') + '</div></label>';
+      el.innerHTML = '<div class="dg-controls">' +
+        field('total', 'Total lump sum to ladder', saved.total, '₹', '', 30000) +
+        field('rate', 'Example FD rate (% p.a.)', saved.rate, '', '%', 0.25) +
+        field('tax', 'My tax slab (%)', saved.tax, '', '%', 5) +
+        field('infl', 'Example inflation (% p.a.)', saved.infl, '', '%', 0.5) +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Splits the lump sum into three equal FDs maturing in Year 1, Year 2 and Year 3 (quarterly compounding, example rates).</p>';
+      const run = () => {
+        const total = Math.max(0, num($('[name=total]', el).value));
+        const rate = Math.max(0, num($('[name=rate]', el).value));
+        const tax = Math.min(40, Math.max(0, num($('[name=tax]', el).value)));
+        const infl = Math.max(0, num($('[name=infl]', el).value));
+        S.calc['fd-ladder'] = { total, rate, tax, infl }; save();
+        const rung = total / 3;
+        const r = rate / 100;
+        const rows = [1, 2, 3].map(y => {
+          const mat = rung * Math.pow(1 + r / 4, 4 * y);
+          return { y, mat, int: mat - rung };
+        });
+        const eff = (Math.pow(1 + r / 4, 4) - 1) * 100;
+        const postTax = eff * (1 - tax / 100);
+        const realRet = postTax - infl;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' +
+          statBox('Each Ladder Rung', inr(Math.round(rung))) +
+          statBox('Effective Yield', eff.toFixed(2) + '%') +
+          statBox('Post-Tax Yield', postTax.toFixed(2) + '%', 'accent') +
+          statBox('Real Return', (realRet >= 0 ? '+' : '') + realRet.toFixed(2) + '%', realRet < 0 ? 'bad' : '') +
+          '</div>' +
+          '<div class="table-wrap" style="margin-top:.8rem"><table><thead><tr><th>Ladder Rung</th><th>Deposit</th><th>Matures in</th><th>Maturity Value</th><th>Gross Interest</th></tr></thead><tbody>' +
+          rows.map(x => '<tr><td>Rung ' + x.y + '</td><td>' + inr(Math.round(rung)) + '</td><td>' + x.y + ' year' + (x.y > 1 ? 's' : '') + '</td><td><b>' + inr(Math.round(x.mat)) + '</b></td><td>' + inr(Math.round(x.int)) + '</td></tr>').join('') +
+          '</tbody></table></div>' +
+          '<p class="msg ' + (realRet >= 0 ? 'good' : 'warn') + '">' + (realRet >= 0
+            ? 'After ' + tax + '% tax, this FD beats ' + infl.toFixed(1) + '% example inflation by <b>+' + realRet.toFixed(2) + '%</b> per year — and one rung matures every year for liquidity.'
+            : 'After ' + tax + '% tax, this FD trails ' + infl.toFixed(1) + '% example inflation by <b>' + realRet.toFixed(2) + '%</b> per year. Great for safety and short-term liquidity, not for 15-year wealth building.') + '</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'rd-vs-fd': el => {
+      const saved = S.calc['rd-vs-fd'] || { monthly: 5000, months: 12, rate: 7 };
+      const field = (name, label, val, pre, post, step) => '<label class="field"><span>' + label + '</span><div class="input-wrap">' + (pre ? '<i>' + pre + '</i>' : '') + '<input type="number" min="1" step="' + step + '" name="' + name + '" value="' + val + '">' + (post ? '<i>' + post + '</i>' : '') + '</div></label>';
+      el.innerHTML = '<div class="dg-controls three">' +
+        field('monthly', 'Monthly RD deposit', saved.monthly, '₹', '', 500) +
+        field('months', 'Tenure (months)', saved.months, '', 'mo', 3) +
+        field('rate', 'Example rate (% p.a.)', saved.rate, '', '%', 0.25) +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Compares saving a fixed monthly amount in an RD against investing the exact same total as an FD on Day 1 (quarterly compounding).</p>';
+      const run = () => {
+        const M = Math.max(100, num($('[name=monthly]', el).value));
+        const n = Math.min(120, Math.max(3, Math.round(num($('[name=months]', el).value) || 12)));
+        const rate = Math.max(0, num($('[name=rate]', el).value));
+        S.calc['rd-vs-fd'] = { monthly: M, months: n, rate }; save();
+        const r = rate / 100;
+        const totalDep = M * n;
+        let rdMat = 0;
+        for (let i = 1; i <= n; i++) rdMat += M * Math.pow(1 + r / 4, (n - i + 1) / 3);
+        const rdInt = Math.max(0, rdMat - totalDep);
+        const fdMat = totalDep * Math.pow(1 + r / 4, (n / 12) * 4);
+        const fdInt = Math.max(0, fdMat - totalDep);
+        const avgMo = (n + 1) / 2;
+        const ratio = fdInt > 0 ? Math.round(rdInt / fdInt * 100) : 0;
+        const firstInt = M * (Math.pow(1 + r / 4, n / 3) - 1);
+        const lastInt = M * (Math.pow(1 + r / 4, 1 / 3) - 1);
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' +
+          statBox('Same Total Deposited', inr(Math.round(totalDep))) +
+          statBox('RD Interest', inr(Math.round(rdInt)), 'accent') +
+          statBox('Equal-Total FD Interest', inr(Math.round(fdInt))) +
+          statBox('RD ÷ FD Interest', ratio + '%') +
+          '</div>' +
+          '<div class="table-wrap" style="margin-top:.8rem"><table><thead><tr><th>Option</th><th>How money enters</th><th>Avg. time invested</th><th>Total Interest</th><th>Maturity Value</th></tr></thead><tbody>' +
+          '<tr><td><b>Recurring Deposit</b></td><td>' + inr(M) + ' × ' + n + ' months</td><td>' + avgMo.toFixed(1) + ' months</td><td><b>' + inr(Math.round(rdInt)) + '</b></td><td>' + inr(Math.round(rdMat)) + '</td></tr>' +
+          '<tr><td><b>Lump-Sum FD</b></td><td>' + inr(Math.round(totalDep)) + ' on Day 1</td><td>' + n + '.0 months</td><td><b>' + inr(Math.round(fdInt)) + '</b></td><td>' + inr(Math.round(fdMat)) + '</td></tr>' +
+          '</tbody></table></div>' +
+          '<p class="small muted">In this ' + n + '-month RD, Month 1\x27s ' + inr(M) + ' earns about <b>' + inr(Math.round(firstInt)) + '</b> (stays ' + n + ' months), while Month ' + n + '\x27s ' + inr(M) + ' earns only about <b>' + inr(Math.round(lastInt)) + '</b> (stays 1 month).</p>';
       };
       el.addEventListener('input', run);
       run();

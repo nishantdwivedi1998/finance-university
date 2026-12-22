@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-22
+title: Day 7: Fixed Deposits and Recurring Deposits
+text: Day 7 is up, wrapping up the Banking chapter with two new lessons: Fixed Deposits and Recurring Deposits. I worked through how cumulative and non-cumulative FDs pay interest, how Indian banks compound deposits quarterly, how FD laddering keeps cash flexible, and why a 12-month RD earns roughly half the interest of an equal-total FD because later instalments stay for fewer months. I also covered RBI's premature withdrawal rule for individual deposits up to ₹1 crore, DICGC cover up to ₹5 lakh per bank, and Section 194A TDS limits on bank deposit interest. Along with the new FD & RD Calculator, there are two new interactive tools: an FD laddering and post-tax real return explorer, and a side-by-side RD vs FD visualiser. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-21
 title: Day 6: Bank Accounts and Savings Accounts
 text: Day 6 is up, starting the Banking chapter with two new lessons: Bank Accounts and Savings Accounts. I went through the main types of bank accounts in India, what KYC, IFSC, MICR and a nominee mean, and how deposit insurance covers up to ₹5 lakh per depositor per bank, including why two branches of the same bank do not double the cover. Then I worked out savings interest step by step on the daily closing balance, saw how the Average Monthly Balance decides minimum-balance charges, and compared regular, salary, zero-balance and sweep-in savings accounts. There are two new interactive tools too: a deposit insurance checker and a daily balance and average monthly balance visualiser. All the new terms are now in the glossary.
