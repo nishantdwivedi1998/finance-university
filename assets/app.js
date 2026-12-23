@@ -531,6 +531,61 @@
   }
 
   const DIAGRAMS = {
+    'card-cycle': el => {
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Day I buy (bill made on the 5th, due on the 25th)</span><input type="range" name="day" min="1" max="30" value="6"></label></div><div class="dg-out" aria-live="polite"></div><p class="dg-hint">Example dates, using 30-day months to keep it simple.</p>';
+      const run = () => {
+        const d = +$('[name=day]', el).value;
+        const toBill = d <= 5 ? 5 - d : 35 - d;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' + statBox('Bought on day', d) + statBox('Days until bill', toBill) + statBox('Interest-free days', toBill + 20, 'accent') + '</div><p class="msg good">Free only if the total due is paid by the due date.</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'card-payoff': el => {
+      el.innerHTML = '<div class="dg-controls three"><label class="field"><span>Card balance</span><div class="input-wrap"><i>₹</i><input type="number" name="bal" min="0" step="1000" value="30000"></div></label><label class="field"><span>Fixed payment each month</span><div class="input-wrap"><i>₹</i><input type="number" name="pay" min="0" step="500" value="3000"></div></label><label class="field"><span>Example interest per month</span><div class="input-wrap"><input type="number" name="rate" min="0" step="0.25" value="3.5"><i>%</i></div></label></div><div class="dg-out" aria-live="polite"></div><p class="dg-hint">No new spending, fees or GST.</p>';
+      const run = () => {
+        const start = Math.max(0, num($('[name=bal]', el).value));
+        const pay = Math.max(0, num($('[name=pay]', el).value));
+        const r = Math.max(0, num($('[name=rate]', el).value)) / 100;
+        let bal = start, months = 0, interest = 0;
+        while (bal > 0.005 && months < 600 && pay > bal * r) {
+          const i = bal * r;
+          interest += i;
+          bal = Math.max(0, bal + i - pay);
+          months++;
+        }
+        $('.dg-out', el).innerHTML = bal > 0.005
+          ? '<p class="msg warn">At this payment the balance is not cleared in any reasonable time. The payment needs to be well above the monthly interest.</p>'
+          : '<div class="stat-row">' + statBox('Months to clear', months) + statBox('Total interest', inr(Math.round(interest)), 'bad') + statBox('Total paid', inr(Math.round(start + interest)), 'accent') + '</div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'score-factors': el => {
+      const items = [
+        ['Payment history', 'Do I pay on time?', 'Every EMI and card bill paid on time builds trust. Late or missed payments pull the score down.'],
+        ['Utilisation', 'How much of my limit do I use?', 'Cards that are always near the limit suggest I depend heavily on borrowed money.'],
+        ['Credit mix and age', 'What kind, and for how long?', 'A long history with a sensible mix of secured loans (like a home loan) and unsecured credit (like a card) generally helps.'],
+        ['New enquiries', 'How often do I apply?', 'Many loan or card applications close together can look like a need for money.']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>Credit score</b><small>built from my credit history</small></div><div class="dg-stem"></div><div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + it[0] + '</b><span>' + it[1] + '</span></button>').join('') + '</div><div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a factor.</p></div>';
+      pickList(el, items, it => { $('.dg-detail', el).innerHTML = '<b>' + it[0] + ':</b> ' + it[2]; });
+    },
+
+    'utilisation': el => {
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Total card limit</span><div class="input-wrap"><i>₹</i><input type="number" name="limit" min="1" step="10000" value="150000"></div></label><label class="field"><span>Amount used</span><div class="input-wrap"><i>₹</i><input type="number" name="used" min="0" step="5000" value="60000"></div></label></div><div class="dg-out" aria-live="polite"></div>';
+      const run = () => {
+        const limit = Math.max(1, num($('[name=limit]', el).value));
+        const used = Math.max(0, num($('[name=used]', el).value));
+        const u = used / limit * 100;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' + statBox('Utilisation', u.toFixed(1) + '%', u > 30 ? 'bad' : 'accent') + statBox('30% of my limit', inr(Math.round(limit * 0.3))) + '</div><p class="msg ' + (u > 30 ? 'warn' : 'good') + '">' + (u > 30 ? 'Above the 30% rough guide.' : 'Within the 30% rough guide.') + '</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'finance-branches': el => {
       const items = [
         ['Personal finance', 'Me and my family', 'Getting a salary, paying rent, saving for a bike, buying health insurance, investing for retirement. Every money decision a person or a household makes.'],

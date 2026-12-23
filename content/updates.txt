@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-23
+title: Day 8: Credit Cards and Credit Score
+text: Day 8 is up with two new lessons: Credit Cards, and Credit Score and CIBIL. I worked through the billing cycle and interest-free days, what paying only the minimum due really costs, RBI's rules on late fees and card closure, what moves a credit score, how to get the free yearly credit report and how to get mistakes fixed. There are four new interactive tools too: a billing cycle explorer, a card payoff calculator, a score factors map and a utilisation checker. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-22
 title: Day 7: Fixed Deposits and Recurring Deposits
 text: Day 7 is up, wrapping up the Banking chapter with two new lessons: Fixed Deposits and Recurring Deposits. I worked through how cumulative and non-cumulative FDs pay interest, how Indian banks compound deposits quarterly, how FD laddering keeps cash flexible, and why a 12-month RD earns roughly half the interest of an equal-total FD because later instalments stay for fewer months. I also covered RBI's premature withdrawal rule for individual deposits up to ₹1 crore, DICGC cover up to ₹5 lakh per bank, and Section 194A TDS limits on bank deposit interest. Along with the new FD & RD Calculator, there are two new interactive tools: an FD laddering and post-tax real return explorer, and a side-by-side RD vs FD visualiser. All the new terms are now in the glossary.
