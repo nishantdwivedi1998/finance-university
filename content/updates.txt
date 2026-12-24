@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-24
+title: Day 9: Loans, EMIs and Managing Debt
+text: Day 9 is up with three new lessons: Loans and EMIs, Good Debt vs Bad Debt, and Debt Management. I worked through how an EMI is calculated, why early EMIs carry the most interest, why a flat rate is costlier than it looks, the borrower protections from RBI, how to judge whether a loan is worth taking, and two ways to clear several debts. There are two new calculators, an EMI Calculator and a Loan Interest calculator, plus two interactive tools for checking a loan and comparing payoff orders. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-23
 title: Day 8: Credit Cards and Credit Score
 text: Day 8 is up with two new lessons: Credit Cards, and Credit Score and CIBIL. I worked through the billing cycle and interest-free days, what paying only the minimum due really costs, RBI's rules on late fees and card closure, what moves a credit score, how to get the free yearly credit report and how to get mistakes fixed. There are four new interactive tools too: a billing cycle explorer, a card payoff calculator, a score factors map and a utilisation checker. All the new terms are now in the glossary.

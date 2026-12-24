@@ -283,7 +283,60 @@
   }
   const statBox = (label, value, cls = '') => `<div class="stat-box ${cls}"><span>${label}</span><b>${value}</b></div>`;
 
+  const emiOf = (P, rate, n) => { const i = rate / 1200; return i ? P * i * Math.pow(1 + i, n) / (Math.pow(1 + i, n) - 1) : P / n; };
+
   const CALCS = {
+    'emi': {
+      title: 'EMI Calculator',
+      blurb: 'Enter a loan amount, rate and tenure. See the monthly EMI, the total interest and how the balance falls.',
+      lesson: 'loans-and-emis',
+      render: el => simpleCalc(el, 'emi', [
+        { k: 'p', label: 'Loan amount', def: 500000, pre: '₹', step: 10000 },
+        { k: 'r', label: 'Interest rate per year (example)', def: 11, post: '%', step: 0.1, max: 60 },
+        { k: 'y', label: 'Tenure', def: 5, post: 'years', step: 1, min: 1, max: 40 }
+      ], v => {
+        const P = Math.max(v.p, 0), rate = Math.min(Math.max(v.r, 0), 60), n = Math.round(Math.min(Math.max(v.y, 0), 40) * 12);
+        if (P <= 0 || n <= 0) return '<p class="muted">Enter a loan amount and a tenure to begin.</p>';
+        const i = rate / 1200, E = emiOf(P, rate, n);
+        let bal = P;
+        const left = [P], labels = ['Start'];
+        for (let m = 1; m <= n; m++) {
+          bal = Math.max(bal + bal * i - E, 0);
+          if (m % 12 === 0 || m === n) { left.push(bal); labels.push('Yr ' + Math.ceil(m / 12)); }
+        }
+        return '<div class="stat-row">' + statBox('Monthly EMI', inr(E), 'accent') + statBox('Total interest', inr(E * n - P)) + statBox('Total paid', inr(E * n)) + '</div>' +
+          lineChart([{ name: 'Balance still owed', color: 'var(--c1)', data: left }], labels, { label: 'Loan balance over the years' }) +
+          '<div class="formula-mini">EMI = P × r × (1 + r)<sup>n</sup> ÷ ((1 + r)<sup>n</sup> − 1), with P = ' + inr(P) + ', r = ' + rate + ' ÷ 1200, n = ' + n + ' months<br>First month: interest ' + inr(P * i) + ', principal ' + inr(E - P * i) + '</div>';
+      })
+    },
+    'loan-interest': {
+      title: 'Loan Interest',
+      blurb: 'Compare a flat rate with a reducing rate, and see what a one-time part-payment can save.',
+      lesson: 'loans-and-emis',
+      render: el => simpleCalc(el, 'loan-interest', [
+        { k: 'p', label: 'Loan amount', def: 500000, pre: '₹', step: 10000 },
+        { k: 'r', label: 'Interest rate per year (example)', def: 11, post: '%', step: 0.1, max: 60 },
+        { k: 'n', label: 'Tenure', def: 60, post: 'months', step: 1, min: 1, max: 480 },
+        { k: 'extra', label: 'One-time part-payment', def: 50000, pre: '₹', step: 5000 },
+        { k: 'at', label: 'Paid after month', def: 12, step: 1, min: 1, max: 480 }
+      ], v => {
+        const P = Math.max(v.p, 0), rate = Math.min(Math.max(v.r, 0), 60), n = Math.round(Math.min(Math.max(v.n, 0), 480));
+        if (P <= 0 || n <= 0) return '<p class="muted">Enter a loan amount and a tenure to begin.</p>';
+        const i = rate / 1200, E = emiOf(P, rate, n), red = E * n - P, flat = P * rate / 100 * n / 12;
+        const at = Math.max(Math.round(v.at), 1), extra = Math.max(v.extra, 0);
+        let bal = P, months = 0, paidInt = 0;
+        while (bal > 0.5 && months < n) {
+          months++;
+          const it = bal * i;
+          paidInt += it;
+          bal = Math.max(bal + it - E, 0);
+          if (months === at) bal = Math.max(bal - extra, 0);
+        }
+        return '<div class="stat-row">' + statBox('Interest, reducing balance', inr(red), 'accent') + statBox('Interest, same rate charged flat', inr(flat), 'bad') + '</div>' +
+          '<div class="stat-row">' + statBox('Months with part-payment', months + ' of ' + n) + statBox('Interest with part-payment', inr(paidInt)) + statBox('Interest saved', inr(Math.max(red - paidInt, 0)), 'accent') + '</div>' +
+          '<div class="formula-mini">Flat interest = ' + inr(P) + ' × ' + rate + '% × ' + n + ' ÷ 12 = <b>' + inr(flat) + '</b><br>The part-payment case keeps the same EMI (' + inr(E) + ') and finishes earlier. Any pre-payment charge is not included.</div>';
+      })
+    },
     'budget': {
       title: 'Monthly Budget (50/30/20)',
       blurb: 'Enter what comes in and what goes out in a month. See how it splits into needs, wants and savings, and compare it with the 50/30/20 guideline.',
@@ -516,7 +569,7 @@
       }
     }
   };
-  const COMING_CALCS = ['SIP', 'Lumpsum', 'EMI', 'Loan Interest', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
+  const COMING_CALCS = ['SIP', 'Lumpsum', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
 
   /* ---------- diagrams ---------- */
   function pickList(el, items, render) {
@@ -531,6 +584,45 @@
   }
 
   const DIAGRAMS = {
+    'debt-check': el => {
+      const items = [
+        ['Home loan', 'Can help, if the EMI is comfortable', 'It buys an asset I can live in for years. It turns harmful when the EMI leaves no room for saving or emergencies.'],
+        ['Education loan', 'Can help, if the course pays back', 'Check fees, completion and job outcomes before assuming a higher salary.'],
+        ['Vehicle loan', 'Depends on use', 'Useful if the vehicle helps me earn or commute sensibly. A costlier model than needed is mostly a cost.'],
+        ['Gadget on EMI', 'Usually harmful', 'The item loses value while I am still paying. Saving first is often cheaper.'],
+        ['Unpaid card balance', 'Very harmful', 'It is among the costliest forms of borrowing. Clear it first.']
+      ];
+      el.innerHTML = '<div class="dg-controls three">' + items.map((x, k) => '<button type="button" class="btn" data-pick="' + k + '">' + x[0] + '</button>').join('') + '</div><div class="dg-out" aria-live="polite"></div>';
+      pickList(el, items, x => { $('.dg-out', el).innerHTML = '<p><b>' + x[1] + '.</b> ' + x[2] + '</p>'; });
+    },
+    'payoff-order': el => {
+      const saved = S.calc['payoff-order'] || { budget: 15000 };
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Monthly debt budget</span><div class="input-wrap"><i>₹</i><input type="number" name="budget" min="10000" step="500" value="' + saved.budget + '"></div></label></div><div class="dg-out" aria-live="polite"></div><p class="dg-hint">Uses the three example debts in this lesson. No new spending or fees.</p>';
+      const sim = (method, budget) => {
+        const d = [['Card', 60000, 42, 3000], ['Phone loan', 20000, 16, 1800], ['Personal loan', 150000, 14, 5200]].map(a => ({ name: a[0], bal: a[1], rate: a[2], min: a[3], done: 0 }));
+        const order = d.slice().sort((a, b) => method === 'avalanche' ? b.rate - a.rate : a.bal - b.bal);
+        let months = 0, interest = 0;
+        while (d.some(x => x.bal > 0.5) && months < 600) {
+          months++;
+          let cash = budget;
+          d.forEach(x => { const it = x.bal * x.rate / 1200; interest += it; x.bal += it; });
+          d.forEach(x => { const p = Math.min(x.min, x.bal, cash); x.bal -= p; cash -= p; });
+          order.forEach(x => { const p = Math.min(cash, x.bal); x.bal -= p; cash -= p; });
+          d.forEach(x => { if (x.bal <= 0.5 && !x.done) x.done = months; });
+        }
+        return { months, interest, first: Math.min(...d.map(x => x.done || months)) };
+      };
+      const run = () => {
+        const budget = num($('[name=budget]', el).value);
+        S.calc['payoff-order'] = { budget };
+        save();
+        if (budget < 10000) { $('.dg-out', el).innerHTML = '<p class="msg warn">The minimums add up to ₹10,000, so the budget needs to be at least that.</p>'; return; }
+        $('.dg-out', el).innerHTML = '<div class="table-wrap"><table><thead><tr><th>Method</th><th>First debt cleared</th><th>Debt free in</th><th>Total interest</th></tr></thead><tbody>' +
+          [['Avalanche', 'avalanche'], ['Snowball', 'snowball']].map(m => { const r = sim(m[1], budget); return '<tr><td>' + m[0] + '</td><td>Month ' + r.first + '</td><td>' + r.months + ' months</td><td>' + inr(r.interest) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
     'card-cycle': el => {
       el.innerHTML = '<div class="dg-controls"><label class="field"><span>Day I buy (bill made on the 5th, due on the 25th)</span><input type="range" name="day" min="1" max="30" value="6"></label></div><div class="dg-out" aria-live="polite"></div><p class="dg-hint">Example dates, using 30-day months to keep it simple.</p>';
       const run = () => {
