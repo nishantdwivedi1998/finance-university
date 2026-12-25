@@ -584,6 +584,111 @@
   }
 
   const DIAGRAMS = {
+    'health-claim-split': el => {
+      const saved = S.calc['health-claim-split'] || { bill: 200000, si: 500000, ded: 10000, copay: 10 };
+      const money = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="' + name + '" value="' + val + '"></div></label>';
+      el.innerHTML = '<div class="dg-controls">' +
+        money('bill', 'Hospital bill', saved.bill) +
+        money('si', 'Sum insured', saved.si) +
+        money('ded', 'Deductible', saved.ded) +
+        '<label class="field"><span>Co-pay</span><div class="input-wrap"><input type="number" min="0" max="100" step="5" name="copay" value="' + saved.copay + '"><i>%</i></div></label>' +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example only. It assumes the deductible is taken off first and the co-pay applies to the rest. It leaves out room-rent limits and other sub-limits. Real policies can work differently.</p>';
+      const run = () => {
+        const bill = Math.max(0, num($('[name=bill]', el).value));
+        const si = Math.max(0, num($('[name=si]', el).value));
+        const ded = Math.max(0, num($('[name=ded]', el).value));
+        const copay = Math.min(100, Math.max(0, num($('[name=copay]', el).value)));
+        S.calc['health-claim-split'] = { bill, si, ded, copay };
+        save();
+        const eligible = Math.min(bill, si);
+        const above = bill - eligible;
+        const dedUsed = Math.min(ded, eligible);
+        const afterDed = eligible - dedUsed;
+        const copayAmt = afterDed * copay / 100;
+        const insurer = afterDed - copayAmt;
+        const me = bill - insurer;
+        const pct = bill > 0 ? Math.round(insurer / bill * 100) : 0;
+        $('.dg-out', el).innerHTML =
+          '<div class="bar" title="Insurer pays ' + pct + '%" style="display:flex;height:26px;border-radius:6px;overflow:hidden;margin:.6rem 0">' +
+            '<span style="width:' + pct + '%;background:var(--accent)"></span><span style="width:' + (100 - pct) + '%;background:var(--bad, #d97706);opacity:.7"></span></div>' +
+          '<div class="small muted" style="margin-bottom:.6rem">Insurer pays ' + pct + '% of the bill · I pay ' + (bill > 0 ? 100 - pct : 0) + '%</div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Step</th><th>Amount</th></tr></thead><tbody>' +
+          '<tr><td>Hospital bill</td><td>' + inr(bill) + '</td></tr>' +
+          '<tr><td>Covered within sum insured</td><td>' + inr(eligible) + '</td></tr>' +
+          (above > 0 ? '<tr><td>Above sum insured (paid by me)</td><td>' + inr(above) + '</td></tr>' : '') +
+          '<tr><td>Less deductible</td><td>−' + inr(dedUsed) + '</td></tr>' +
+          '<tr><td>Amount after deductible</td><td>' + inr(afterDed) + '</td></tr>' +
+          '<tr><td>Less co-pay (' + copay + '%)</td><td>−' + inr(copayAmt) + '</td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="stat-row" style="margin-top:1rem">' +
+          statBox('Insurer pays', inr(insurer), 'accent') +
+          statBox('I pay', inr(me), me > 0 ? 'bad' : '') +
+          '</div>' +
+          '<div class="formula-mini">Check: ' + inr(insurer) + ' + ' + inr(me) + ' = <b>' + inr(bill) + '</b></div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'term-cover-need': el => {
+      const saved = S.calc['term-cover-need'] || { exp: 600000, years: 20, loans: 2500000, goals: 2000000, savings: 1500000, cover: 500000 };
+      const money = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="50000" name="' + name + '" value="' + val + '"></div></label>';
+      el.innerHTML = '<div class="dg-controls three">' +
+        money('exp', 'Family expenses per year', saved.exp) +
+        '<label class="field"><span>Years of income to replace</span><div class="input-wrap"><input type="number" min="0" max="60" step="1" name="years" value="' + saved.years + '"></div></label>' +
+        money('loans', 'Outstanding loans', saved.loans) +
+        money('goals', 'Future goals', saved.goals) +
+        money('savings', 'Existing savings and investments', saved.savings) +
+        money('cover', 'Existing life cover', saved.cover) +
+        '</div><div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">A simple needs estimate. It ignores inflation and the returns a lump sum could earn.</p>';
+      const run = () => {
+        const v = {};
+        ['exp', 'years', 'loans', 'goals', 'savings', 'cover'].forEach(k => { v[k] = Math.max(0, num($('[name=' + k + ']', el).value)); });
+        S.calc['term-cover-need'] = v;
+        save();
+        const income = v.exp * v.years;
+        const need = income + v.loans + v.goals;
+        const have = v.savings + v.cover;
+        const gap = Math.max(0, need - have);
+        const rows = [
+          ['Income replacement', inr(v.exp) + ' × ' + v.years + ' years', income],
+          ['Outstanding loans', '', v.loans],
+          ['Future goals', '', v.goals],
+          ['Total needed', '', need],
+          ['Less existing savings and investments', '', -v.savings],
+          ['Less existing life cover', '', -v.cover]
+        ];
+        const maxV = Math.max(need, 1);
+        const seg = (val, color, label) => val > 0 ? '<div title="' + label + ' ' + inr(val) + '" style="flex:' + val + ';background:' + color + ';height:24px"></div>' : '';
+        $('.dg-out', el).innerHTML =
+          '<div style="display:flex;border-radius:6px;overflow:hidden;margin:.6rem 0 .3rem;background:var(--line)">' +
+            seg(Math.min(have, need), 'var(--good, #16a34a)', 'Already covered') + seg(gap, 'var(--accent)', 'Cover needed') +
+            (need > maxV ? '' : '') + '</div>' +
+          '<div class="small muted" style="margin-bottom:.6rem">Green: already covered by savings and existing cover · Blue: cover still needed</div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Item</th><th>Working</th><th>Amount</th></tr></thead><tbody>' +
+          rows.map(r => '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td><td>' + (r[2] < 0 ? '−' + inr(-r[2]) : inr(r[2])) + '</td></tr>').join('') +
+          '</tbody></table></div>' +
+          '<div class="stat-row" style="margin-top:1rem">' + statBox('Cover needed', inr(gap), 'accent') + statBox('Already covered', inr(have)) + '</div>' +
+          (have > need ? '<p class="msg good">Savings and existing cover already meet this estimate, with ' + inr(have - need) + ' spare.</p>' : '');
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'motor-layers': el => {
+      const items = [
+        ['Section I: Third-party liability', 'Mandatory', 'Pays for injury, death or property damage my vehicle causes to other people. Required by Section 146 of the Motor Vehicles Act, 1988. It never pays for damage to my own vehicle.'],
+        ['Section II: Occupants or pillion rider', 'Optional', 'Covers legal liability for accidental injury or death of occupants or a pillion rider, including employees of the insured. I choose it on the option form.'],
+        ['Section III (i): Owner-driver PA', 'Mandatory', 'Personal accident cover for the owner-insured: a fixed benefit on death or certain permanent disabilities. It does not apply in some cases, such as when the owner has no valid driving licence or the vehicle belongs to a company.'],
+        ['Section III (ii): PA for others', 'Optional', 'Personal accident cover for occupants, a pillion rider and any driver other than the owner-driver. It must be chosen separately.'],
+        ['Section IV: Own damage', 'Optional', 'Pays for loss of or damage to my own vehicle, for example from an accident, fire, flood or theft, as per the policy. The claim is linked to the IDV.']
+      ];
+      el.innerHTML = '<div class="dg-controls three">' + items.map((x, k) => '<button type="button" class="btn" data-pick="' + k + '">' + x[0] + '</button>').join('') + '</div><div class="dg-out" aria-live="polite"></div><p class="dg-hint">Four-layer structure for private cars and two-wheelers, for policies issued from 15 December 2026 (IRDAI circular dated 2 November 2026).</p>';
+      pickList(el, items, x => { $('.dg-out', el).innerHTML = '<p><b>' + x[1] + '.</b> ' + x[2] + '</p>'; });
+    },
+
     'debt-check': el => {
       const items = [
         ['Home loan', 'Can help, if the EMI is comfortable', 'It buys an asset I can live in for years. It turns harmful when the EMI leaves no room for saving or emergencies.'],
