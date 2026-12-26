@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-26
+title: Day 11: Tax Planning and Income Tax Basics
+text: Day 11 opens the Tax chapter with two new lessons: Tax Planning in India and Income Tax Fundamentals. I worked through how to plan tax across the year instead of rushing in March, what a deduction is really worth, and how tax is calculated slab by slab with the standard deduction, rebate and cess. The figures are for tax year 2026-27, checked today. There is a new year-round tax plan guide and a new regime tax estimator, and the new terms are in the glossary.
+
+---
+
 date: 2026-12-25
 title: Day 10: Health, Term Life and General Insurance
 text: Day 10 is up with three new lessons in the Insurance chapter: Health Insurance, Term Life Insurance, and General Insurance. I worked through how a hospital bill is split when a policy has a deductible or a co-pay, how to estimate the life cover a family would need, and what third-party and own-damage motor cover each pay for. I also checked today's rules: the 30-day free-look period, claim timelines, the tax deduction for health and life premiums under the Income-tax Act, 2025, no GST on individual health and life policies, and the four-part motor policy for private cars and two-wheelers from 15 December 2026. There are three new interactive tools: a hospital bill splitter, a life cover estimator and a guide to the four motor policy sections. All the new terms are now in the glossary.

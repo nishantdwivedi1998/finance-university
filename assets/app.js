@@ -584,6 +584,63 @@
   }
 
   const DIAGRAMS = {
+    'tax-year-plan': el => {
+      const steps = [
+        ['April', 'Estimate the year', 'List expected salary and other income, compare both regimes and tell my employer my choice.'],
+        ['April to December', 'Save month by month', 'Make planned investments for real goals and file each proof as it arrives.'],
+        ['January to March', 'Submit proofs', 'Give proofs to my employer and check TDS. Anything to count for this year must be paid by 31 March.'],
+        ['By 31 July', 'File the return', 'Match TDS and other income with official records and file for the year that ended on 31 March.']
+      ];
+      el.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:.5rem">' +
+        steps.map((s, i) => '<button type="button" class="btn" data-pick="' + i + '">' + (i + 1) + '. ' + s[0] + '</button>').join('') +
+        '</div><div class="dg-out" aria-live="polite" style="margin-top:.8rem"></div>';
+      const show = i => {
+        el.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.pick === i)));
+        $('.dg-out', el).innerHTML = '<p><b>' + steps[i][0] + ': ' + steps[i][1] + '</b><br>' + steps[i][2] + '</p>';
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) show(+b.dataset.pick); });
+      show(0);
+    },
+
+    'new-regime-tax': el => {
+      const saved = S.calc['new-regime-tax'] || { salary: 1575000 };
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Yearly salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="5000000" step="5000" name="salary" value="' + saved.salary + '"></div></label></div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">New regime, tax year 2026-27, rates as of 26 December 2026. For a resident with salary income only, up to ₹50 lakh. It leaves out surcharge, special-rate income and other deductions.</p>';
+      const run = () => {
+        const salary = Math.min(5000000, Math.max(0, num($('[name=salary]', el).value)));
+        S.calc['new-regime-tax'] = { salary };
+        save();
+        const std = Math.min(75000, salary);
+        const income = salary - std;
+        const bands = [[400000, 0], [800000, 5], [1200000, 10], [1600000, 15], [2000000, 20], [2400000, 25], [Infinity, 30]];
+        let low = 0, slabTax = 0, rows = '';
+        bands.forEach(([high, rate]) => {
+          const part = Math.max(0, Math.min(income, high) - low);
+          const tax = part * rate / 100;
+          slabTax += tax;
+          if (part > 0) rows += '<tr><td>' + inr(part) + ' at ' + rate + '%</td><td>' + inr(tax) + '</td></tr>';
+          low = high;
+        });
+        const after = income <= 1200000 ? Math.max(0, slabTax - 60000) : Math.min(slabTax, income - 1200000);
+        const relief = slabTax - after;
+        const cess = after * 0.04;
+        const total = after + cess;
+        $('.dg-out', el).innerHTML =
+          '<p class="small muted">Total income after standard deduction of ' + inr(std) + ': <b>' + inr(income) + '</b></p>' +
+          '<div class="table-wrap"><table><thead><tr><th>Step</th><th>Amount</th></tr></thead><tbody>' + rows +
+          (relief > 0 ? '<tr><td>Less ' + (income <= 1200000 ? 'rebate' : 'marginal relief') + '</td><td>−' + inr(relief) + '</td></tr>' : '') +
+          '<tr><td>Cess at 4%</td><td>' + inr(cess) + '</td></tr>' +
+          '</tbody></table></div>' +
+          '<div class="stat-row" style="margin-top:1rem">' +
+          statBox('Tax for the year', inr(total), 'accent') +
+          statBox('Per month', inr(total / 12), '') +
+          '</div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'health-claim-split': el => {
       const saved = S.calc['health-claim-split'] || { bill: 200000, si: 500000, ded: 10000, copay: 10 };
       const money = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="1000" name="' + name + '" value="' + val + '"></div></label>';
