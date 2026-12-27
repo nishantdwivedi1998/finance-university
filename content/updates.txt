@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-27
+title: Day 12: Old vs New Tax Regime, and Goal Planning
+text: Day 12 completes the Tax chapter with Old Tax Regime vs New Tax Regime and opens Goals and the long run with Financial Goal Planning. I compared tax on the same salary both ways, found the point where deductions make the old regime cheaper, and worked out the monthly saving a goal needs. Tax figures are for tax year 2026-27, checked today. There is a new side by side tax tool and a goal planner, and the new terms are in the glossary.
+
+---
+
 date: 2026-12-26
 title: Day 11: Tax Planning and Income Tax Basics
 text: Day 11 opens the Tax chapter with two new lessons: Tax Planning in India and Income Tax Fundamentals. I worked through how to plan tax across the year instead of rushing in March, what a deduction is really worth, and how tax is calculated slab by slab with the standard deduction, rebate and cess. The figures are for tax year 2026-27, checked today. There is a new year-round tax plan guide and a new regime tax estimator, and the new terms are in the glossary.

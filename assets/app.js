@@ -602,6 +602,59 @@
       show(0);
     },
 
+    'regime-compare': el => {
+      const saved = S.calc['regime-compare'] || { salary: 1575000, ded: 175000 };
+      const field = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="5000" name="' + name + '" value="' + val + '"></div></label>';
+      el.innerHTML = '<div class="dg-controls">' + field('salary', 'Yearly salary', saved.salary) + field('ded', 'Old regime deductions', saved.ded) + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Tax year 2026-27, rates as of 27 December 2026. For a resident below 60 with salary income only, up to ₹50 lakh. Enter deductions other than the standard deduction, only those that really qualify. Surcharge and special-rate income are left out.</p>';
+      const slabs = (income, bands) => {
+        let low = 0, tax = 0;
+        bands.forEach(([high, rate]) => { tax += Math.max(0, Math.min(income, high) - low) * rate / 100; low = high; });
+        return tax;
+      };
+      const run = () => {
+        const salary = Math.min(5000000, Math.max(0, num($('[name=salary]', el).value)));
+        const ded = Math.max(0, num($('[name=ded]', el).value));
+        S.calc['regime-compare'] = { salary, ded };
+        save();
+        const ni = Math.max(0, salary - 75000);
+        const nt = slabs(ni, [[400000, 0], [800000, 5], [1200000, 10], [1600000, 15], [2000000, 20], [2400000, 25], [Infinity, 30]]);
+        const newTax = (ni <= 1200000 ? Math.max(0, nt - 60000) : Math.min(nt, ni - 1200000)) * 1.04;
+        const oi = Math.max(0, salary - 50000 - ded);
+        const ot = slabs(oi, [[250000, 0], [500000, 5], [1000000, 20], [Infinity, 30]]);
+        const oldTax = (oi <= 500000 ? Math.max(0, ot - 12500) : ot) * 1.04;
+        const gap = Math.abs(oldTax - newTax);
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' + statBox('New regime tax', inr(newTax), 'accent') + statBox('Old regime tax', inr(oldTax), '') + '</div>' +
+          '<p>' + (gap < 1 ? 'Both give the same tax.' : 'The <b>' + (newTax < oldTax ? 'new' : 'old') + ' regime</b> is lower by ' + inr(gap) + '.') + '</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'goal-planner': el => {
+      const saved = S.calc['goal-planner'] || { cost: 300000, years: 3, infl: 6, rate: 6 };
+      const field = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><input type="number" min="0" name="' + name + '" value="' + val + '"></div></label>';
+      el.innerHTML = '<div class="dg-controls">' + field('cost', 'Cost today (₹)', saved.cost) + field('years', 'Years left', saved.years) +
+        field('infl', 'Price rise a year (%)', saved.infl) + field('rate', 'Return on savings a year (%)', saved.rate) + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example rates only, not a forecast or a promise. Monthly saving at the end of each month; tax on returns is left out.</p>';
+      const run = () => {
+        const get = (name, max) => Math.min(max, Math.max(0, num($('[name=' + name + ']', el).value)));
+        const cost = get('cost', 1e9), years = get('years', 40), infl = get('infl', 30), rate = get('rate', 30);
+        S.calc['goal-planner'] = { cost, years, infl, rate };
+        save();
+        const months = Math.max(1, Math.round(years * 12));
+        const future = cost * Math.pow(1 + infl / 100, months / 12);
+        const r = rate / 1200;
+        const monthly = r ? future * r / (Math.pow(1 + r, months) - 1) : future / months;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' + statBox('Cost on the goal date', inr(future), '') + statBox('Save each month', inr(monthly), 'accent') + '</div>' +
+          '<p class="small muted">Over ' + months + ' months.</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'new-regime-tax': el => {
       const saved = S.calc['new-regime-tax'] || { salary: 1575000 };
       el.innerHTML = '<div class="dg-controls"><label class="field"><span>Yearly salary</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="5000000" step="5000" name="salary" value="' + saved.salary + '"></div></label></div>' +
