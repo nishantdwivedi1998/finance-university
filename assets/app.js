@@ -567,9 +567,90 @@
         });
         draw();
       }
+    },
+    'inflation': {
+      title: 'Inflation Calculator',
+      blurb: 'See what something that costs a certain amount today may cost in future, how much buying power idle money loses, and the real return on savings after inflation.',
+      lesson: 'inflation-and-purchasing-power',
+      render: el => simpleCalc(el, 'inflation', [
+        { k: 'amt', label: 'Amount or cost today', def: 50000, pre: '₹', step: 1000 },
+        { k: 'inf', label: 'Inflation per year (example)', def: 6, post: '%', step: 0.1, max: 30 },
+        { k: 'y', label: 'Years from now', def: 10, post: 'years', step: 1, min: 1, max: 60 },
+        { k: 'ret', label: 'Return my savings earn per year (example, optional)', def: 7, post: '%', step: 0.1, max: 40 }
+      ], v => {
+        const amt = Math.max(v.amt, 0), inf = Math.min(Math.max(v.inf, 0), 30), years = Math.round(Math.min(Math.max(v.y, 0), 60));
+        if (amt <= 0 || years <= 0) return '<p class="muted">Enter an amount and a number of years to begin.</p>';
+        const f = Math.pow(1 + inf / 100, years);
+        const future = amt * f, power = amt / f, lost = amt - power;
+        const ret = Math.min(Math.max(v.ret, 0), 40);
+        const real = ((1 + ret / 100) / (1 + inf / 100) - 1) * 100;
+        const grown = amt * Math.pow(1 + ret / 100, years);
+        const grownToday = grown / f;
+        const labels = [], cost = [], buy = [];
+        for (let k = 0; k <= years; k++) { labels.push('Yr ' + k); cost.push(amt * Math.pow(1 + inf / 100, k)); buy.push(amt / Math.pow(1 + inf / 100, k)); }
+        const dbl = inf > 0 ? Math.log(2) / Math.log(1 + inf / 100) : null;
+        return '<div class="stat-row">' + statBox('Cost in ' + years + (years === 1 ? ' year' : ' years'), inr(future), 'accent') + statBox('Buying power of ' + inr(amt) + ' then', inr(power), 'bad') + statBox('Buying power lost', inr(lost) + ' (' + (lost / amt * 100).toFixed(1) + '%)') + '</div>' +
+          lineChart([{ name: 'Future cost of the same things', color: 'var(--c4)', data: cost }, { name: 'What the amount can buy, in today’s value', color: 'var(--c1)', data: buy }], labels, { label: 'Cost and buying power over the years' }) +
+          '<div class="stat-row">' + statBox('Real return at ' + ret + '%', real.toFixed(2) + '%', real >= 0 ? 'accent' : 'bad') + statBox(inr(amt) + ' grown at ' + ret + '%', inr(grown)) + statBox('That growth in today’s value', inr(grownToday)) + '</div>' +
+          '<div class="formula-mini">Future cost = ' + inr(amt) + ' × (1 + ' + inf + '%)<sup>' + years + '</sup> = ' + inr(amt) + ' × ' + f.toFixed(4) + ' = <b>' + inr(future) + '</b><br>' +
+          'Buying power = ' + inr(amt) + ' ÷ ' + f.toFixed(4) + ' = <b>' + inr(power) + '</b><br>' +
+          'Real return = (1 + ' + ret + '%) ÷ (1 + ' + inf + '%) − 1 = <b>' + real.toFixed(2) + '%</b> (before tax)' +
+          (dbl ? '<br>Rule of 72: prices double in about ' + (72 / inf).toFixed(1) + ' years at ' + inf + '% (exact: ' + dbl.toFixed(1) + ' years).' : '') + '</div>' +
+          '<p class="small muted">Example rates only. Actual inflation changes from month to month.</p>';
+      })
+    },
+    'retirement': {
+      title: 'Retirement Calculator',
+      blurb: 'Estimate the retirement corpus I may need, allowing for inflation, and the monthly saving needed to reach it.',
+      lesson: 'retirement-planning',
+      render: el => simpleCalc(el, 'retirement', [
+        { k: 'age', label: 'Current age', def: 30, post: 'years', step: 1, min: 18, max: 80 },
+        { k: 'ret', label: 'Retirement age', def: 60, post: 'years', step: 1, min: 19, max: 85 },
+        { k: 'life', label: 'Plan the money to last until age', def: 85, post: 'years', step: 1, min: 20, max: 110 },
+        { k: 'exp', label: 'Monthly retirement expenses in today’s prices', def: 40000, pre: '₹', step: 1000 },
+        { k: 'inf', label: 'Inflation per year (example)', def: 6, post: '%', step: 0.1, max: 20 },
+        { k: 'pre', label: 'Return per year before retirement (example)', def: 10, post: '%', step: 0.1, max: 30 },
+        { k: 'post', label: 'Return per year during retirement (example)', def: 7, post: '%', step: 0.1, max: 30 },
+        { k: 'saved', label: 'Already saved for retirement', def: 200000, pre: '₹', step: 10000 }
+      ], v => {
+        const age = Math.round(v.age), retAge = Math.round(v.ret), life = Math.round(v.life);
+        const exp = Math.max(v.exp, 0);
+        if (retAge <= age) return '<p class="muted">The retirement age must be higher than the current age.</p>';
+        if (life <= retAge) return '<p class="muted">The age the money should last until must be higher than the retirement age.</p>';
+        if (exp <= 0) return '<p class="muted">Enter the monthly expenses to begin.</p>';
+        const n = retAge - age, m = life - retAge;
+        const inf = Math.min(Math.max(v.inf, 0), 20) / 100, pre = Math.min(Math.max(v.pre, 0), 30) / 100, post = Math.min(Math.max(v.post, 0), 30) / 100;
+        const f = Math.pow(1 + inf, n);
+        const monthlyRet = exp * f, W = monthlyRet * 12;
+        const q = (1 + inf) / (1 + post);
+        const factor = Math.abs(q - 1) < 1e-12 ? m : (1 - Math.pow(q, m)) / (1 - q);
+        const corpus = W * factor;
+        const saved = Math.max(v.saved, 0);
+        const fvSaved = saved * Math.pow(1 + pre, n);
+        const gap = Math.max(corpus - fvSaved, 0);
+        const r = pre / 12, months = n * 12;
+        const monthly = r ? gap * r / (Math.pow(1 + r, months) - 1) : gap / months;
+        const labels = ['Age ' + age], built = [saved], target = [corpus];
+        for (let k = 1; k <= n; k++) {
+          labels.push('Age ' + (age + k));
+          const kk = k * 12;
+          const fvS = saved * Math.pow(1 + pre, k);
+          const fvM = r ? monthly * (Math.pow(1 + r, kk) - 1) / r : monthly * kk;
+          built.push(fvS + fvM);
+        }
+        return '<div class="stat-row">' + statBox('Monthly expense at ' + retAge, inr(monthlyRet)) + statBox('Corpus needed at ' + retAge, inr(corpus), 'accent') + statBox('Save each month', gap > 0 ? inr(monthly) : '₹0', 'accent') + '</div>' +
+          '<div class="stat-row">' + statBox('Years to save', n) + statBox('Years in retirement', m) + statBox('Current savings at ' + retAge, inr(fvSaved)) + statBox('Gap to fill', inr(gap)) + '</div>' +
+          (gap === 0 ? '<p class="msg good">My current retirement savings, grown at the chosen rate, already reach the estimated corpus.</p>' : '') +
+          lineChart([{ name: 'Retirement savings built up', color: 'var(--c1)', data: built }, { name: 'Corpus needed', color: 'var(--c4)', data: labels.map(() => corpus) }], labels, { label: 'Retirement savings growing towards the corpus' }) +
+          '<div class="formula-mini">Expense at retirement = ' + inr(exp) + ' × (1 + ' + (inf * 100).toFixed(1) + '%)<sup>' + n + '</sup> = <b>' + inr(monthlyRet) + '</b> a month, ' + inr(W) + ' a year<br>' +
+          'Corpus = first year expense × (1 − q<sup>m</sup>) ÷ (1 − q), with q = (1 + inflation) ÷ (1 + return during retirement) = ' + q.toFixed(4) + ', m = ' + m + ' → factor ' + factor.toFixed(3) + ' → <b>' + inr(corpus) + '</b><br>' +
+          'Simple estimate (no growth, no rise during retirement) = ' + inr(W) + ' × ' + m + ' = ' + inr(W * m) + '<br>' +
+          'Monthly saving = gap × r ÷ ((1 + r)<sup>n</sup> − 1), with r = monthly return, n = ' + months + ' months, each saving at month end.</div>' +
+          '<p class="small muted">Example rates only, not a forecast or a promise. Tax on returns is left out. Each year’s retirement expenses are assumed to be withdrawn at the start of the year.</p>';
+      })
     }
   };
-  const COMING_CALCS = ['SIP', 'Lumpsum', 'Inflation', 'Retirement', 'CAGR', 'Investment Return'];
+  const COMING_CALCS = ['SIP', 'Lumpsum', 'CAGR', 'Investment Return'];
 
   /* ---------- diagrams ---------- */
   function pickList(el, items, render) {
@@ -1578,6 +1659,64 @@
           '<tr><td><b>Lump-Sum FD</b></td><td>' + inr(Math.round(totalDep)) + ' on Day 1</td><td>' + n + '.0 months</td><td><b>' + inr(Math.round(fdInt)) + '</b></td><td>' + inr(Math.round(fdMat)) + '</td></tr>' +
           '</tbody></table></div>' +
           '<p class="small muted">In this ' + n + '-month RD, Month 1\x27s ' + inr(M) + ' earns about <b>' + inr(Math.round(firstInt)) + '</b> (stays ' + n + ' months), while Month ' + n + '\x27s ' + inr(M) + ' earns only about <b>' + inr(Math.round(lastInt)) + '</b> (stays 1 month).</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+    'inflation-basket': el => {
+      const groups = [
+        ['All items (CPI)', 100, 6.17],
+        ['Food and beverages', 36.75, 8.64],
+        ['Housing, water, electricity, gas and other fuels', 17.66, 3.22],
+        ['Transport', 8.80, 5.98],
+        ['Clothing and footwear', 6.38, 5.70],
+        ['Health', 6.10, 2.47],
+        ['Personal care and miscellaneous', 5.04, 6.87],
+        ['Education services', 3.33, 3.86],
+        ['Restaurants and accommodation services', 3.35, 10.73]
+      ];
+      const saved = S.calc['inflation-basket'] || { spend: 10000, idx: 0 };
+      let idx = Math.min(groups.length - 1, Math.max(0, Number(saved.idx) || 0));
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Monthly spend on this group</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="500" name="spend" value="' + saved.spend + '"></div></label></div>' +
+        '<div class="dg-branches" style="margin-bottom:1rem">' + groups.map((g, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + g[0] + '</b><span>' + g[2].toFixed(2) + '%</span></button>').join('') + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Year-on-year inflation for November 2026 (provisional), all India, from the MoSPI CPI press release of 14 December 2026, as of 28 December 2026. The "a year later" cost assumes the same rate continues for one year, which is only an illustration.</p>';
+      const run = () => {
+        const spend = Math.max(0, num($('[name=spend]', el).value));
+        S.calc['inflation-basket'] = { spend, idx };
+        save();
+        $$('.dg-node', el).forEach((b, j) => b.classList.toggle('active', j === idx));
+        const g = groups[idx], rate = g[2], later = spend * (1 + rate / 100);
+        const diff = rate - 6.17;
+        $('.dg-out', el).innerHTML = '<div class="stat-row">' + statBox(g[0] + ' inflation', rate.toFixed(2) + '%', 'accent') + statBox('Overall CPI inflation', '6.17%') + (idx ? statBox('Weight in CPI', g[1].toFixed(2)) : '') + '</div>' +
+          '<div class="hbars">' + [[g[0], rate, 'var(--c4)'], ['All items (CPI)', 6.17, 'var(--c1)']].map(b => '<div class="hbar"><span class="hbar-label">' + b[0] + '</span><div class="hbar-track"><span style="width:' + (b[1] / 12 * 100) + '%;background:' + b[2] + '"></span></div><b>' + b[1].toFixed(2) + '%</b></div>').join('') + '</div>' +
+          '<p>' + (idx === 0 ? 'This is the overall rate for the full basket.' : 'This group rose <b>' + Math.abs(diff).toFixed(2) + ' percentage points ' + (diff >= 0 ? 'faster' : 'slower') + '</b> than the overall basket.') + '</p>' +
+          '<div class="formula-mini">Cost a year later = ' + inr(spend) + ' × (1 + ' + rate.toFixed(2) + '%) = <b>' + inr(later) + '</b>, which is ' + inr(later - spend) + ' more a month.</div>';
+      };
+      el.addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { idx = +b.dataset.pick; run(); } });
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'retirement-timeline': el => {
+      const saved = S.calc['retirement-timeline'] || { age: 30, ret: 60, life: 85 };
+      const field = (name, label, val) => '<label class="field"><span>' + label + '</span><div class="input-wrap"><input type="number" min="0" max="110" step="1" name="' + name + '" value="' + val + '"><i>yrs</i></div></label>';
+      el.innerHTML = '<div class="dg-controls three">' + field('age', 'Current age', saved.age) + field('ret', 'Retirement age', saved.ret) + field('life', 'Plan until age', saved.life) + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Accumulation phase: the working years when the corpus is built. Withdrawal phase: the retirement years when the corpus pays the bills.</p>';
+      const run = () => {
+        const get = name => Math.min(110, Math.max(0, Math.round(num($('[name=' + name + ']', el).value))));
+        const age = get('age'), ret = get('ret'), life = get('life');
+        S.calc['retirement-timeline'] = { age, ret, life };
+        save();
+        if (ret <= age || life <= ret) { $('.dg-out', el).innerHTML = '<p class="muted">Use a retirement age above the current age, and a "plan until" age above the retirement age.</p>'; return; }
+        const n = ret - age, m = life - ret, total = n + m;
+        $('.dg-out', el).innerHTML = '<div style="display:flex;height:46px;border-radius:10px;overflow:hidden;margin:.6rem 0;font-size:.85rem;font-weight:600">' +
+          '<div style="width:' + (n / total * 100) + '%;background:var(--c1);color:#fff;display:flex;align-items:center;justify-content:center">Save: ' + n + ' yrs</div>' +
+          '<div style="width:' + (m / total * 100) + '%;background:var(--c4);color:#fff;display:flex;align-items:center;justify-content:center">Spend: ' + m + ' yrs</div></div>' +
+          '<div style="display:flex;justify-content:space-between" class="small muted"><span>Age ' + age + '</span><span>Retire at ' + ret + '</span><span>Age ' + life + '</span></div>' +
+          '<div class="stat-row" style="margin-top:.8rem">' + statBox('Years to build the corpus', n, 'accent') + statBox('Years the corpus must last', m) + '</div>' +
+          '<p>' + (n < m ? 'There are fewer saving years than retirement years, so each saving year has to do more work.' : 'There are at least as many saving years as retirement years, which gives compounding more time.') + '</p>';
       };
       el.addEventListener('input', run);
       run();

@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-28
+title: Day 13: Inflation and Purchasing Power, and Retirement Planning
+text: Day 13 adds two new lessons in the Goals and the long run chapter: Inflation and Purchasing Power, and Retirement Planning. I looked at how India measures inflation with the Consumer Price Index, with the latest official figure of 6.17% for November 2026, and worked out future prices, how much buying power idle money loses, and the real return on savings after inflation and tax. Then I estimated the retirement corpus needed for an example plan, the monthly saving it takes, and how much more it costs to start ten years later. There are two new calculators, an Inflation Calculator and a Retirement Calculator, plus two interactive tools: inflation by spending group and a retirement timeline. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-27
 title: Day 12: Old vs New Tax Regime, and Goal Planning
 text: Day 12 completes the Tax chapter with Old Tax Regime vs New Tax Regime and opens Goals and the long run with Financial Goal Planning. I compared tax on the same salary both ways, found the point where deductions make the old regime cheaper, and worked out the monthly saving a goal needs. Tax figures are for tax year 2026-27, checked today. There is a new side by side tax tool and a goal planner, and the new terms are in the glossary.
