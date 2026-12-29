@@ -286,6 +286,31 @@
   const emiOf = (P, rate, n) => { const i = rate / 1200; return i ? P * i * Math.pow(1 + i, n) / (Math.pow(1 + i, n) - 1) : P / n; };
 
   const CALCS = {
+    'ppf': {
+      title: 'PPF Calculator',
+      blurb: 'Estimate how a yearly PPF deposit may grow if the interest rate stays the same.',
+      lesson: 'epf-ppf-and-nps',
+      render: el => simpleCalc(el, 'ppf', [
+        { k: 'amt', label: 'Deposit at the start of each year', def: 60000, pre: '₹', step: 5000, min: 500, max: 150000 },
+        { k: 'rate', label: 'Interest per year (kept unchanged for illustration)', def: 7.1, post: '%', step: 0.1, max: 15 },
+        { k: 'y', label: 'Years', def: 15, post: 'years', step: 1, min: 1, max: 50 }
+      ], v => {
+        const amt = Math.max(0, v.amt), rate = Math.min(Math.max(v.rate, 0), 15), years = Math.round(Math.min(Math.max(v.y, 0), 50));
+        if (amt < 500 || amt > 150000 || amt % 50 !== 0) return '<p class="muted">Enter a yearly deposit from ₹500 to ₹1,50,000, in multiples of ₹50 (limits as of 29 Dec 2026).</p>';
+        if (years <= 0) return '<p class="muted">Enter a number of years to begin.</p>';
+        const labels = ['Start'], dep = [0], vals = [0];
+        let bal = 0;
+        for (let k = 1; k <= years; k++) {
+          bal = (bal + amt) * (1 + rate / 100);
+          labels.push('Yr ' + k); dep.push(amt * k); vals.push(bal);
+        }
+        const total = amt * years;
+        return '<div class="stat-row">' + statBox('Total deposited', inr(total)) + statBox('Interest', inr(bal - total)) + statBox('Estimated final balance', inr(bal), 'accent') + '</div>' +
+          lineChart([{ name: 'Balance with interest', color: 'var(--c1)', data: vals }, { name: 'Total deposited', color: 'var(--c4)', data: dep }], labels, { label: 'PPF balance over the years' }) +
+          '<div class="formula-mini">Each year: closing balance = (opening balance + yearly deposit) × (1 + ' + rate + '%)<br>Total deposited = ' + inr(amt) + ' × ' + years + ' = ' + inr(total) + '</div>' +
+          '<p class="small muted">As of 29 Dec 2026, the PPF rate is 7.1% for October to December 2026. The rate can change every quarter. Assumes one deposit by 5 April each year. Years beyond 15 assume the account is extended; the opening financial year may add a few extra months.</p>';
+      })
+    },
     'emi': {
       title: 'EMI Calculator',
       blurb: 'Enter a loan amount, rate and tenure. See the monthly EMI, the total interest and how the balance falls.',
@@ -665,6 +690,57 @@
   }
 
   const DIAGRAMS = {
+    'epf-split': el => {
+      const saved = S.calc['epf-split'] || { wage: 20000 };
+      el.innerHTML = '<div class="dg-controls"><label class="field"><span>Monthly wages used for PF (up to ₹20,000 in this illustration)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="20000" step="1000" name="wage" value="' + Number(saved.wage || 0) + '"></div></label></div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">As of 29 Dec 2026: standard 12% from employee and 12% from employer, with 8.33% of the employer share going to EPS. Assumes an EPS member. This illustration is limited to ₹20,000, below the ₹25,000 coverage ceiling. Insurance, government pension contribution and charges are left out.</p>';
+      const run = () => {
+        const wage = Math.min(20000, Math.max(0, num($('[name=wage]', el).value)));
+        S.calc['epf-split'] = { wage };
+        save();
+        const emp = wage * 0.12, eps = wage * 0.0833, rest = emp - eps, epf = emp + rest;
+        const ex = n => '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+        $('.dg-out', el).innerHTML =
+          '<div class="stat-row">' + statBox('Goes to EPF account', ex(epf), 'accent') + statBox('Goes to EPS pension', ex(eps)) + statBox('Total each month', ex(emp * 2)) + '</div>' +
+          hbars([{ label: 'Employee → EPF', value: emp, color: 'var(--c1)' }, { label: 'Employer → EPF', value: rest, color: 'var(--c1)' }, { label: 'Employer → EPS', value: eps, color: 'var(--c4)' }]) +
+          '<div class="formula-mini">Employee → EPF = ' + ex(wage) + ' × 12% = ' + ex(emp) + '<br>' +
+          'Employer total = ' + ex(wage) + ' × 12% = ' + ex(emp) + '<br>' +
+          'Employer → EPS = ' + ex(wage) + ' × 8.33% = ' + ex(eps) + '<br>' +
+          'Employer → EPF = ' + ex(emp) + ' − ' + ex(eps) + ' = ' + ex(rest) + '<br>' +
+          'EPF account = ' + ex(emp) + ' + ' + ex(rest) + ' = <b>' + ex(epf) + '</b></div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'portfolio-rebalance': el => {
+      const saved = S.calc['portfolio-rebalance'] || { e: 720000, d: 321000, g: 100000 };
+      const assets = [['e', 'Equity', 0.6, 'var(--c1)'], ['d', 'Debt', 0.3, 'var(--c4)'], ['g', 'Gold', 0.1, 'var(--c2, #b8860b)']];
+      el.innerHTML = '<div class="dg-controls three">' + assets.map(a => '<label class="field"><span>' + a[1] + ' today</span><div class="input-wrap"><i>₹</i><input type="number" min="0" step="10000" name="' + a[0] + '" value="' + Number(saved[a[0]] || 0) + '"></div></label>').join('') + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example portfolio and example target only: 60% equity, 30% debt and 10% gold. This is not a recommended mix. Taxes and charges are left out.</p>';
+      const run = () => {
+        const v = {};
+        assets.forEach(a => { v[a[0]] = Math.max(0, num($('[name=' + a[0] + ']', el).value)); });
+        S.calc['portfolio-rebalance'] = v;
+        save();
+        const total = v.e + v.d + v.g;
+        if (total <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter at least one amount to begin.</p>'; return; }
+        const bars = assets.map(a => '<div style="width:' + (v[a[0]] / total * 100) + '%;background:' + a[3] + '" title="' + a[1] + '"></div>').join('');
+        const rows = assets.map(a => {
+          const target = total * a[2], diff = target - v[a[0]];
+          const move = Math.abs(diff) < 1 ? 'No change' : (diff > 0 ? 'Add ' + inr(diff) : 'Move out ' + inr(-diff));
+          return '<tr><td>' + a[1] + '</td><td>' + (v[a[0]] / total * 100).toFixed(1) + '%</td><td>' + Math.round(a[2] * 100) + '%</td><td>' + inr(target) + '</td><td>' + move + '</td></tr>';
+        }).join('');
+        $('.dg-out', el).innerHTML =
+          '<div style="display:flex;height:28px;border-radius:10px;overflow:hidden;margin:.6rem 0" role="img" aria-label="Current portfolio mix">' + bars + '</div>' +
+          '<div class="stat-row">' + statBox('Total portfolio', inr(total), 'accent') + '</div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Asset</th><th>Now</th><th>Target</th><th>Target amount</th><th>Change</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
     'tax-year-plan': el => {
       const steps = [
         ['April', 'Estimate the year', 'List expected salary and other income, compare both regimes and tell my employer my choice.'],

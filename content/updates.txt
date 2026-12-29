@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-29
+title: Day 14: EPF, PPF and NPS, and Wealth Management
+text: Day 14 adds two new lessons: EPF, PPF and NPS, and Wealth Management. I compared the three long-term savings options, including their current interest rates, withdrawal rules and tax treatment, and worked through examples of monthly PF contributions, PPF growth and NPS withdrawals. Then I looked at how to manage all of a household's money as one plan, spreading investments across asset classes, bringing them back to target and keeping costs low. There is a new PPF Calculator and two interactive tools, one showing where monthly PF goes and one showing how a portfolio drifts. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-28
 title: Day 13: Inflation and Purchasing Power, and Retirement Planning
 text: Day 13 adds two new lessons in the Goals and the long run chapter: Inflation and Purchasing Power, and Retirement Planning. I looked at how India measures inflation with the Consumer Price Index, with the latest official figure of 6.17% for November 2026, and worked out future prices, how much buying power idle money loses, and the real return on savings after inflation and tax. Then I estimated the retirement corpus needed for an example plan, the monthly saving it takes, and how much more it costs to start ten years later. There are two new calculators, an Inflation Calculator and a Retirement Calculator, plus two interactive tools: inflation by spending group and a retirement timeline. All the new terms are now in the glossary.
