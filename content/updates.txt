@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2026-12-30
+title: Day 15: Net Worth Calculation, and Financial Independence
+text: Day 15 adds two new lessons: Net Worth Calculation, and Financial Independence. I learnt how to list what I own and what I owe on one date, including shared property and loans, and how to follow the change from year to year. Then I worked out how much money may be needed to cover living expenses without depending on a job, and how spending, saving and inflation change that amount. The first lesson uses the Net Worth Calculator, and the second has a new interactive chart showing when money from investments can meet expenses. All the new terms are now in the glossary.
+
+---
+
 date: 2026-12-29
 title: Day 14: EPF, PPF and NPS, and Wealth Management
 text: Day 14 adds two new lessons: EPF, PPF and NPS, and Wealth Management. I compared the three long-term savings options, including their current interest rates, withdrawal rules and tax treatment, and worked through examples of monthly PF contributions, PPF growth and NPS withdrawals. Then I looked at how to manage all of a household's money as one plan, spreading investments across asset classes, bringing them back to target and keeping costs low. There is a new PPF Calculator and two interactive tools, one showing where monthly PF goes and one showing how a portfolio drifts. All the new terms are now in the glossary.

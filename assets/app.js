@@ -690,6 +690,55 @@
   }
 
   const DIAGRAMS = {
+    'independence-crossover': el => {
+      const def = { start: 1000000, saving: 360000, exp: 30000 };
+      const saved = Object.assign({}, def, S.calc['independence-crossover'] || {});
+      const fields = [
+        ['start', 'Investments at the start'],
+        ['saving', 'Saving in the first year'],
+        ['exp', 'Monthly expenses today']
+      ];
+      el.innerHTML = '<div class="dg-controls three">' + fields.map(f =>
+        '<label class="field"><span>' + f[1] + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="1000000000" step="1000" name="' + f[0] + '" value="' + Number(saved[f[0]] || 0) + '"></div></label>'
+      ).join('') + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example only: investments grow 10% a year, expenses and yearly saving rise 5% a year, and the amount available is 4% a year of investments, divided by 12. Saving is added at the end of each year. Taxes and costs are left out. Returns are not guaranteed.</p>';
+      const run = () => {
+        const v = {};
+        fields.forEach(f => { v[f[0]] = Math.min(1000000000, Math.max(0, num($('[name=' + f[0] + ']', el).value))); });
+        S.calc['independence-crossover'] = v;
+        save();
+        const years = [], income = [], expenses = [], corpus = [];
+        let c = v.start, cross = null;
+        for (let y = 0; y <= 30; y++) {
+          const inc = c * 0.04 / 12;
+          const ex = v.exp * Math.pow(1.05, y);
+          years.push(y); corpus.push(c); income.push(inc); expenses.push(ex);
+          if (cross === null && (inc > 0 || ex === 0) && inc + 1e-6 >= ex) cross = y;
+          c = c * 1.10 + v.saving * Math.pow(1.05, y);
+        }
+        let result;
+        if (v.start === 0 && v.saving === 0 && v.exp === 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter amounts to begin.</p>'; return; }
+        else if (cross === 0) result = 'The example investments already cover expenses at the start.';
+        else if (cross !== null) result = 'Crossover: <b>end of year ' + cross + '</b>. Investments could provide ' + inr(income[cross]) + ' a month, and expenses would be ' + inr(expenses[cross]) + ' a month.';
+        else result = 'No crossover within 30 years with these example amounts.';
+        const coverage = v.exp > 0 ? (income[0] / v.exp * 100).toFixed(1) + '%' : '—';
+        const rows = years.map(y => '<tr><td>' + y + '</td><td>' + inr(corpus[y]) + '</td><td>' + inr(income[y]) + '</td><td>' + inr(expenses[y]) + '</td></tr>').join('');
+        $('.dg-out', el).innerHTML =
+          '<div class="stat-row">' + statBox('Today\'s expenses covered', coverage) +
+          statBox('Target in today\'s prices', inr(v.exp * 12 / 0.04)) +
+          statBox('Crossover', cross === null ? 'Not in 30 years' : (cross === 0 ? 'At the start' : 'Year ' + cross), 'accent') + '</div>' +
+          lineChart([
+            { name: 'Monthly amount from investments', color: 'var(--c1)', data: income },
+            { name: 'Monthly expenses', color: 'var(--c4)', data: expenses }
+          ], years.map(y => 'Yr ' + y), { label: 'Monthly amount from investments compared with monthly expenses' }) +
+          '<div class="formula-mini">' + result + '</div>' +
+          '<details class="yearly"><summary>Year-by-year table</summary><div class="table-wrap"><table><thead><tr><th>Year</th><th>Investments</th><th>Monthly amount from investments</th><th>Monthly expenses</th></tr></thead><tbody>' + rows + '</tbody></table></div></details>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
     'epf-split': el => {
       const saved = S.calc['epf-split'] || { wage: 20000 };
       el.innerHTML = '<div class="dg-controls"><label class="field"><span>Monthly wages used for PF (up to ₹20,000 in this illustration)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="20000" step="1000" name="wage" value="' + Number(saved.wage || 0) + '"></div></label></div>' +
