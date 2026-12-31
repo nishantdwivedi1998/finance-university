@@ -739,6 +739,69 @@
       run();
     },
 
+    'fire-savings-rate': el => {
+      const def = { income: 100000, exp: 60000, start: 0 };
+      const saved = Object.assign({}, def, S.calc['fire-savings-rate'] || {});
+      const fields = [
+        ['income', 'Monthly in-hand income'],
+        ['exp', 'Monthly expenses'],
+        ['start', 'Investments I already have']
+      ];
+      el.innerHTML = '<div class="dg-controls three">' + fields.map(f =>
+        '<label class="field"><span>' + f[1] + '</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="1000000000" step="1000" name="' + f[0] + '" value="' + Number(saved[f[0]] || 0) + '"></div></label>'
+      ).join('') + '</div>' +
+        '<div class="dg-out" aria-live="polite"></div>' +
+        '<p class="dg-hint">Example only, in today\'s prices: investments grow 5% a year after inflation, saving is added at the end of each year, and the target is 25 times yearly expenses (an example 4% withdrawal rate). Taxes and costs are left out. Returns are not guaranteed.</p>';
+      const yearsTo = (start, saving, target) => {
+        let c = start, n = 0;
+        while (c + 1e-6 < target && n < 60) { c = c * 1.05 + saving; n++; }
+        return c + 1e-6 >= target ? n : null;
+      };
+      const run = () => {
+        const v = {};
+        fields.forEach(f => { v[f[0]] = Math.min(1000000000, Math.max(0, num($('[name=' + f[0] + ']', el).value))); });
+        S.calc['fire-savings-rate'] = v;
+        save();
+        if (v.income <= 0) { $('.dg-out', el).innerHTML = '<p class="muted">Enter a monthly income to begin.</p>'; return; }
+        const saving = Math.max(0, v.income - v.exp) * 12;
+        const rate = saving / (v.income * 12) * 100;
+        const target = v.exp * 12 * 25;
+        const n = yearsTo(v.start, saving, target);
+        const rates = [10, 20, 30, 40, 50, 60, 70, 80];
+        const ys = rates.map(r => yearsTo(0, v.income * 12 * r / 100, v.income * 12 * (100 - r) / 100 * 25) || 60);
+        let msg;
+        if (n === 0) msg = 'The investments already reach the example target.';
+        else if (n !== null) msg = 'Saving ' + inr(saving) + ' a year, the example target of ' + inr(target) + ' is reached in about <b>' + n + ' years</b>.';
+        else if (saving === 0) msg = 'Expenses use up all the income, so nothing is being saved. The target cannot be reached this way.';
+        else msg = 'The example target is not reached within 60 years.';
+        $('.dg-out', el).innerHTML =
+          '<div class="stat-row">' + statBox('Savings rate', rate.toFixed(1) + '%') +
+          statBox('Example target', inr(target)) +
+          statBox('Years to target', n === null ? 'Over 60' : (n === 0 ? 'Already there' : n + ' years'), 'accent') + '</div>' +
+          '<div class="formula-mini">' + msg + '</div>' +
+          lineChart([{ name: 'Years to reach the target, starting from zero', color: 'var(--c1)', data: ys }], rates.map(r => r + '%'), { label: 'Years needed at different savings rates', fmt: x => Math.round(x) + ' yrs' }) +
+          '<p class="dg-hint">The chart starts from zero investments for every savings rate. The years depend on the savings rate, not on the size of the income.</p>';
+      };
+      el.addEventListener('input', run);
+      run();
+    },
+
+    'life-stages': el => {
+      const items = [
+        ['Starting out', 'Study and first job', 'Build the habits: a budget, an emergency fund, health insurance, and no costly debt. Learn how salary, tax and PF work. Start saving even a small amount every month.', 'Spending the whole first salary, buying gadgets on EMI, or ignoring health cover because I feel young.'],
+        ['Early career', 'Single, earning', 'Raise the savings rate with every hike. Begin long-term investing for retirement. Keep the emergency fund full. Support parents if needed, with a clear monthly amount.', 'Letting lifestyle grow as fast as income, and mixing up money for different goals.'],
+        ['Partnership', 'Marriage or living together', 'Talk openly about income, debts and goals. Decide how shared costs are split. Update nominees. Review health cover for both partners.', 'Hiding loans from each other, or spending heavily on a wedding with borrowed money.'],
+        ['Young family', 'Children at home', 'Term life insurance if someone depends on my income. Health cover for the whole family. Separate goals for children\'s education. A will.', 'Using retirement savings for every child expense, or being under-insured.'],
+        ['Mid-career', 'Peak earning and peak costs', 'Pay down the home loan where it makes sense, keep investing for retirement, and plan for children\'s higher studies and parents\' health. Review insurance and nominees.', 'Stopping retirement saving to pay for everything else, or taking big risks to catch up.'],
+        ['Before retirement', 'The last 5 to 10 working years', 'Work out the expenses I will have after work. Slowly reduce risk in money needed soon. Clear loans. Check pension, EPF, PPF and NPS rules and dates. Plan health cover for later years.', 'Moving into risky investments late, or retiring with a large loan still running.'],
+        ['Retirement', 'Living on savings and pension', 'Keep a few years of expenses in safer, easy-to-reach places, and let the rest stay invested for later years. Withdraw at a steady rate. Keep the will and nominees updated.', 'Withdrawing too much in the early years, falling for "high return" schemes, or lending savings without a plan.']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>My money through life</b><small>the goals change, the basics stay</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + (i + 1) + '. ' + it[0] + '</b><span>' + it[1] + '</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a stage. Ages differ for everyone, so the stages matter more than the exact age.</p></div>';
+      pickList(el, items, it => { $('.dg-detail', el).innerHTML = '<b>' + it[0] + ':</b> ' + it[2] + '<p><b>Watch out for:</b> ' + it[3] + '</p>'; });
+    },
+
     'epf-split': el => {
       const saved = S.calc['epf-split'] || { wage: 20000 };
       el.innerHTML = '<div class="dg-controls"><label class="field"><span>Monthly wages used for PF (up to ₹20,000 in this illustration)</span><div class="input-wrap"><i>₹</i><input type="number" min="0" max="20000" step="1000" name="wage" value="' + Number(saved.wage || 0) + '"></div></label></div>' +
