@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2027-01-01
+title: Day 17: What is the Stock Market?, Why Do Companies Issue Shares?, and What is a Share?
+text: Day 17 starts the Stock Market & Investing module with three new lessons: What is the Stock Market?, Why Do Companies Issue Shares?, and What is a Share? I learnt how companies and investors meet, who takes part when shares are bought and sold, and why money from a later sale goes to the seller rather than the company. Then I compared raising money through shares with taking a loan, and worked out how ownership changes when new shares are issued. The last lesson explains what owning a share means, the different values a share can have, and how dividends, price changes and splits affect an investor. Each lesson has a new clickable diagram, and all the new terms are now in the glossary.
+
+---
+
 date: 2026-12-31
 title: Day 16: FIRE Movement, and Financial Planning for Different Life Stages
 text: Day 16 adds two new lessons: FIRE Movement, and Financial Planning for Different Life Stages. I learnt what it means to aim for financial independence much earlier than usual, the different types such as Lean, Fat, Barista and Coast FIRE, and why the share of income I save matters more than the size of the income. Then I went through how money priorities change from the first job to marriage, children, mid-career and retirement, with worked examples for an emergency fund, term cover, a child's education goal and lowering risk before retirement. There is a new interactive chart showing how the savings rate changes the years needed, and a clickable guide to each life stage. This completes the Personal Finance module. All the new terms are now in the glossary.

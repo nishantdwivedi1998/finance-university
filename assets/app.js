@@ -690,6 +690,68 @@
   }
 
   const DIAGRAMS = {
+    'stock-trade-journey': el => {
+      const items = [
+        ['Company issues shares', 'Primary market', 'Kaveri Foods issues 1,00,000 new shares at ₹100 each. Investors pay ₹1,00,00,000 in total, and this money goes to the company. Meena receives 20 shares for ₹2,000.', 'Kaveri Foods', 'Investors → company', '1,00,000 new shares are created'],
+        ['Placing an order', 'Arjun and his broker', 'A year later, Arjun uses his trading account to send an order through his SEBI-registered broker: buy 20 shares of Kaveri Foods at up to ₹120 each. Meena has placed an order to sell her 20 shares.', 'Nobody yet', 'No money moves', 'No shares move'],
+        ['Exchange matches', 'NSE or BSE', 'The exchange finds that Arjun\'s buy order and Meena\'s sell order can match at ₹120. A trade is agreed: 20 × ₹120 = ₹2,400.', 'Nobody yet', 'Trade agreed, not yet settled', '20 shares agreed for sale'],
+        ['Clearing', 'Clearing corporation', 'The clearing corporation stands between the two sides. It makes sure the buyer\'s side pays and the seller\'s side delivers, so Arjun and Meena do not need to know each other.', 'Nobody yet', 'Settlement is arranged', 'Settlement is arranged'],
+        ['Settlement', 'Demat and bank accounts', 'Arjun pays ₹2,400 before charges, and the money reaches Meena through her broker. Meena\'s 20 demat shares move to Arjun\'s demat account. Kaveri Foods receives nothing from this second sale.', 'Meena', 'Arjun → Meena: ₹2,400', 'Meena → Arjun: 20 existing shares']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>The journey of a share</b><small>from a new issue to a later sale</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + (i + 1) + '. ' + it[0] + '</b><span>' + it[1] + '</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap each step. Imaginary company and example prices; charges are left out.</p></div>';
+      pickList(el, items, it => {
+        $('.dg-detail', el).innerHTML = '<b>' + it[0] + '</b><p>' + it[2] + '</p><p><b>Receives the money:</b> ' + it[3] + '<br><b>Money:</b> ' + it[4] + '<br><b>Shares:</b> ' + it[5] + '</p>';
+      });
+    },
+
+    'share-issue-choices': el => {
+      const items = [
+        { name: 'New shares at ₹100', sub: '20,000 new shares', founders: 80000, total: 100000, money: 2000000, text: 'The bakery creates 20,000 new shares and sells them at ₹100 each. It receives ₹20,00,000, with no fixed interest or repayment date.' },
+        { name: 'New shares at ₹25', sub: '80,000 new shares', founders: 80000, total: 160000, money: 2000000, text: 'Suppose investors will pay only ₹25 per share. The bakery needs to create 80,000 shares to raise the same ₹20,00,000. A lower issue price means giving away more ownership.' },
+        { name: 'Take a loan', sub: 'Borrow ₹20,00,000', founders: 80000, total: 80000, money: 2000000, text: 'The bakery borrows ₹20,00,000. The founders keep 100% ownership, but at an example interest rate of 10% the bakery owes ₹2,00,000 interest in a year and must repay the loan.' },
+        { name: 'Founders sell shares', sub: '20,000 existing shares', founders: 60000, total: 80000, money: 0, text: 'The founders sell 20,000 of their own 80,000 shares to investors at ₹100 each. The founders receive ₹20,00,000 personally. The bakery receives nothing, and the total number of shares stays the same.' }
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>Sahyadri Bakes</b><small>the founders start with all 80,000 shares</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + it.name + '</b><span>' + it.sub + '</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap an option. Example numbers only.</p></div>';
+      pickList(el, items, it => {
+        const others = it.total - it.founders;
+        const fp = it.founders / it.total * 100, op = others / it.total * 100;
+        $('.dg-detail', el).innerHTML = '<b>' + it.name + '</b><p>' + it.text + '</p>' +
+          '<div style="display:flex;height:28px;border-radius:8px;overflow:hidden;margin:.8rem 0 .5rem;color:#fff;font-size:.8rem;font-weight:600" role="img" aria-label="Founders ' + fp + '%, other investors ' + op + '%">' +
+          '<div style="width:' + fp + '%;background:#0f7b5f;display:flex;align-items:center;justify-content:center;transition:width .4s">' + fp + '%</div>' +
+          (op > 0 ? '<div style="width:' + op + '%;background:#3667cf;display:flex;align-items:center;justify-content:center;transition:width .4s">' + op + '%</div>' : '') + '</div>' +
+          '<p><b>Founders (green):</b> ' + it.founders.toLocaleString('en-IN') + ' shares (' + fp + '%)<br><b>Other investors (blue):</b> ' + others.toLocaleString('en-IN') + ' shares (' + op + '%)</p>' +
+          '<p><b>Total shares:</b> ' + it.total.toLocaleString('en-IN') + ' · <b>Money received by the bakery:</b> ' + inr(it.money) + '</p>';
+      });
+    },
+
+    'share-pieces': el => {
+      const items = [
+        ['Start', '10 shares in all', 10, 2, 1000, 10, 'An imaginary company has 10 equal shares. I own 2 of them, shown in green. Each share has a market price of ₹1,000.'],
+        ['Share split', 'Each share becomes 2', 20, 4, 500, 5, 'Every share is split into 2. I now own 4 out of 20 shares. Each share is worth half as much, so my total value and ownership stay the same.'],
+        ['Bonus issue', 'Start again: 1 extra for 1', 20, 4, 500, 10, 'Starting again from the original 10 shares, the company gives one bonus share for every share held. I own 4 out of 20. The face value stays ₹10, while the market price adjusts downwards.'],
+        ['Price rises', 'Original shares at ₹1,200', 10, 2, 1200, 10, 'Starting again from the original 10 shares, the market price rises to ₹1,200. My holding gains ₹400 in value. This gain is unrealised until I sell.'],
+        ['Price falls', 'Original shares at ₹700', 10, 2, 700, 10, 'Starting again from the original 10 shares, the market price falls to ₹700. My ownership percentage is unchanged, but my holding is worth ₹600 less.'],
+        ['New shares issued', '5 more shares to others', 15, 2, 1000, 10, 'Starting again from the original 10 shares, the company issues 5 new shares to other investors at ₹1,000. The company receives ₹5,000. I still own 2 shares, but now out of 15, so my ownership falls. For simplicity, the price is shown unchanged.']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>One company, divided into shares</b><small>green pieces are mine</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + it[0] + '</b><span>' + it[1] + '</span></button>').join('') + '</div>' +
+        '<div class="share-grid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:1rem" aria-hidden="true"></div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a situation. Each one starts from the original company. Example numbers only.</p></div>';
+      pickList(el, items, it => {
+        const total = Number(it[2]), mine = Number(it[3]), price = Number(it[4]), face = Number(it[5]);
+        $('.share-grid', el).innerHTML = Array.from({ length: total }, (_, i) =>
+          '<div style="padding:.45rem 0;border-radius:6px;font-size:.8rem;background:' + (i < mine ? '#0f7b5f' : 'var(--surface-2)') + ';color:' + (i < mine ? '#fff' : 'inherit') + ';border:1px solid var(--line)">' + (i < mine ? 'Mine' : (i + 1)) + '</div>').join('');
+        const pctOwn = (mine / total * 100);
+        $('.dg-detail', el).innerHTML = '<b>' + it[0] + '</b><p>' + it[6] + '</p><p style="margin-top:.6rem"><b>My shares:</b> ' + mine + ' of ' + total +
+          ' · <b>Ownership:</b> ' + (Math.round(pctOwn * 100) / 100) + '%<br><b>Market price:</b> ' + inr(price) +
+          ' · <b>Face value:</b> ' + inr(face) + ' · <b>My holding:</b> ' + mine + ' × ' + inr(price) + ' = ' + inr(mine * price) + '</p>';
+      });
+    },
+
     'independence-crossover': el => {
       const def = { start: 1000000, saving: 360000, exp: 30000 };
       const saved = Object.assign({}, def, S.calc['independence-crossover'] || {});
