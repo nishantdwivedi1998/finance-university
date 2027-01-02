@@ -1,6 +1,12 @@
 # What's new on the site. Newest entries can go anywhere, they are sorted by date.
 # Each entry: date, title, text. Separate entries with a line of ---
 
+date: 2027-01-02
+title: Day 18: What is Stock Ownership?, NSE vs BSE, and NIFTY 50
+text: Three new lessons are available for Day 18. What is Stock Ownership? explains who owns a company, how shareholders have a say, and how to read a shareholding pattern. NSE vs BSE compares India's two main stock exchanges and shows how to compare prices and charges. NIFTY 50 explains how this well-known index is calculated and why some companies affect it more than others. Each lesson has a clickable diagram, worked examples and a quiz, and the new terms are in the glossary.
+
+---
+
 date: 2027-01-01
 title: Day 17: What is the Stock Market?, Why Do Companies Issue Shares?, and What is a Share?
 text: Day 17 starts the Stock Market & Investing module with three new lessons: What is the Stock Market?, Why Do Companies Issue Shares?, and What is a Share? I learnt how companies and investors meet, who takes part when shares are bought and sold, and why money from a later sale goes to the seller rather than the company. Then I compared raising money through shares with taking a loan, and worked out how ownership changes when new shares are issued. The last lesson explains what owning a share means, the different values a share can have, and how dividends, price changes and splits affect an investor. Each lesson has a new clickable diagram, and all the new terms are now in the glossary.

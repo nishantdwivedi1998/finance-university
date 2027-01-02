@@ -690,6 +690,74 @@
   }
 
   const DIAGRAMS = {
+    'ownership-groups': el => {
+      const items = [
+        ['Promoter family', 550000, '#0f7b5f', 'The Patel family started Godavari Textiles. With 55% of the shares, the family can usually decide ordinary votes.'],
+        ['Indian institutions', 200000, '#3667cf', 'Indian mutual funds and insurance companies hold these shares for their investors and policyholders. They can vote at shareholder meetings.'],
+        ['Foreign investors', 100000, '#8a4fbf', 'Foreign portfolio investors are based outside India. They own the same class of shares and receive the same dividend per share.'],
+        ['Individuals and others', 150000, '#c0562b', 'Many individual investors and other shareholders share this group. Asha is one of them, with 2,000 shares. Together they are minority shareholders.']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>Who owns Godavari Textiles?</b><small>10,00,000 shares in all</small></div>' +
+        '<div style="display:flex;height:30px;border-radius:8px;overflow:hidden;margin:1rem 0;color:#fff;font-size:.8rem;font-weight:600" role="img" aria-label="Promoter family 55%, Indian institutions 20%, foreign investors 10%, individuals and others 15%">' +
+        items.map(it => '<div style="width:' + (it[1] / 10000) + '%;background:' + it[2] + ';display:flex;align-items:center;justify-content:center">' + (it[1] / 10000) + '%</div>').join('') + '</div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b><span aria-hidden="true" style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:' + it[2] + '"></span>' + it[0] + '</b><span>' + it[1].toLocaleString('en-IN') + ' shares</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-stem"></p><div class="dg-root"><b>Board of directors</b><small>elected mainly by shareholders; oversees</small></div><div class="dg-stem"></div><div class="dg-root"><b>Management</b><small>runs the daily business</small></div>' +
+        '<p class="dg-hint">Tap an owner group. Imaginary company; example dividend of ₹8 per share.</p></div>';
+      pickList(el, items, it => {
+        $('.dg-detail', el).innerHTML = '<b>' + it[0] + '</b><p>' + it[3] + '</p><p style="margin-top:.6rem"><b>Ownership:</b> ' + it[1].toLocaleString('en-IN') + ' ÷ 10,00,000 × 100 = ' + (it[1] / 10000) +
+          '%<br><b>Dividend:</b> ' + it[1].toLocaleString('en-IN') + ' × ₹8 = ' + inr(it[1] * 8) + '</p>';
+      });
+    },
+
+    'nse-bse-compare': el => {
+      const items = [
+        { name: 'Buy 10 shares', sub: 'Compare purchase costs', text: 'Both exchanges have enough shares at the best ask price. The lower total cost decides which exchange is cheaper for this purchase.', a: ['NSE', 10 * 500 + 30, '10 × ₹500 + ₹30 charges'], b: ['BSE', 10 * 502 + 20, '10 × ₹502 + ₹20 charges'], sell: false },
+        { name: 'Buy 100 shares', sub: 'Check available quantity', text: 'NSE offers only 20 shares at ₹500; the other 80 cost ₹506 each. BSE offers all 100 at ₹502. The whole order costs less on BSE.', a: ['NSE', 20 * 500 + 80 * 506 + 100, '20 × ₹500 + 80 × ₹506 + ₹100 charges'], b: ['BSE', 100 * 502 + 100, '100 × ₹502 + ₹100 charges'], sell: false },
+        { name: 'Sell 50 shares', sub: 'Compare bids', text: 'When selling, I compare the bids. Buyers offer ₹498 on NSE and ₹499 on BSE. The exchange that gives me more money after charges is better for this sale.', a: ['NSE', 50 * 498 - 50, '50 × ₹498 − ₹50 charges'], b: ['BSE', 50 * 499 - 50, '50 × ₹499 − ₹50 charges'], sell: true },
+        { name: 'Buy on NSE, sell later', sub: 'Same shares on both', text: 'I buy 20 shares on NSE at ₹500. Later, the best bid is higher on BSE at ₹520, and I sell the same shares there. Charges are ₹40 for each trade.', a: ['Paid on NSE', 20 * 500 + 40, '20 × ₹500 + ₹40 charges'], b: ['Received from BSE', 20 * 520 - 40, '20 × ₹520 − ₹40 charges'], cross: true }
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>One company, two exchanges</b><small>same shares, same ISIN, same ownership rights</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + it.name + '</b><span>' + it.sub + '</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a situation. Example prices and charges only.</p></div>';
+      pickList(el, items, it => {
+        const max = Math.max(it.a[1], it.b[1]);
+        const row = (r, c) => '<div style="margin:.6rem 0"><b>' + r[0] + ': ' + inr(r[1]) + '</b><div>' + r[2] + '</div><div style="height:14px;border-radius:6px;background:' + c + ';width:' + (r[1] / max * 100) + '%;transition:width .4s"></div></div>';
+        let result;
+        if (it.cross) result = '<b>Gain after charges:</b> ' + inr(it.b[1]) + ' − ' + inr(it.a[1]) + ' = ' + inr(it.b[1] - it.a[1]);
+        else {
+          const aBetter = it.sell ? it.a[1] > it.b[1] : it.a[1] < it.b[1];
+          result = '<b>Result:</b> ' + (aBetter ? 'NSE' : 'BSE') + ' is better by ' + inr(Math.abs(it.a[1] - it.b[1])) + (it.sell ? ', because the seller receives more.' : ', because the buyer pays less.');
+        }
+        $('.dg-detail', el).innerHTML = '<b>' + it.name + '</b><p>' + it.text + '</p>' + row(it.a, '#0f7b5f') + row(it.b, '#3667cf') + '<p>' + result + '</p>';
+      });
+    },
+
+    'nifty-weights': el => {
+      const base = [['A: Bank', 600, '#0f7b5f'], ['B: Technology', 300, '#3667cf'], ['C: Energy', 300, '#c0562b']];
+      const items = [
+        ['Start', 'Index at 1,000', [0, 0, 0], 'The three imaginary companies have a total free-float value of ₹1,200 crore. A starts with half of the index weight.'],
+        ['A rises, B falls', 'The lesson example', [10, -4, 0], 'A rises 10% and B falls 4%. Because A has the largest weight, the index rises 4%.'],
+        ['Large company falls', 'A falls 10%', [-10, 4, 4], 'Two of the three companies rise, but the fall in the heavily weighted A pulls the whole index down.'],
+        ['Only C rises', 'C rises 20%', [0, 0, 20], 'C is the largest company by full market value, but only a small part of its shares is free float. Its 20% rise adds 5% to the index.'],
+        ['All fall', 'Each falls 10%', [-10, -10, -10], 'All three companies fall by 10%, so the index also falls by 10%. Holding several companies does not prevent a market-wide fall.']
+      ];
+      el.innerHTML = '<div class="dg-tree"><div class="dg-root"><b>A small weighted index</b><small>three companies instead of fifty</small></div><div class="dg-stem"></div>' +
+        '<div class="dg-branches">' + items.map((it, i) => '<button type="button" class="dg-node" data-pick="' + i + '"><b>' + it[0] + '</b><span>' + it[1] + '</span></button>').join('') + '</div>' +
+        '<div class="dg-detail" aria-live="polite"></div><p class="dg-hint">Tap a situation. Each starts from the original index. Example figures only.</p></div>';
+      const num = n => (Math.round(n * 100) / 100).toLocaleString('en-IN');
+      const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n));
+      pickList(el, items, it => {
+        const ch = it[2];
+        const vals = base.map((b, i) => b[1] * (1 + ch[i] / 100));
+        const total = vals.reduce((s, v) => s + v, 0);
+        const idx = total / 1200 * 1000;
+        $('.dg-detail', el).innerHTML = '<b>' + it[0] + '</b><p>' + it[3] + '</p>' +
+          base.map((b, i) => '<div style="margin:.6rem 0"><b>' + b[0] + '</b>: ' + signed(ch[i]) + '% · contribution ' + num(b[1] / 1200 * 100) + '% × ' + (ch[i] < 0 ? '(' + signed(ch[i]) + '%)' : signed(ch[i]) + '%') + ' = ' + signed(b[1] / 1200 * ch[i]) + '%' +
+            '<div style="height:14px;border-radius:6px;background:' + b[2] + ';width:' + (vals[i] / 720 * 100) + '%;transition:width .4s"></div><small>Free-float value: ₹' + num(vals[i]) + ' crore · weight now ' + num(vals[i] / total * 100) + '%</small><div style="height:10px"></div></div>').join('') +
+          '<p><b>Index:</b> ₹' + num(total) + ' crore ÷ ₹1,200 crore × 1,000 = <b>' + num(idx) + '</b> (' + signed(idx / 10 - 100) + '%)</p>';
+      });
+    },
+
     'stock-trade-journey': el => {
       const items = [
         ['Company issues shares', 'Primary market', 'Kaveri Foods issues 1,00,000 new shares at ₹100 each. Investors pay ₹1,00,00,000 in total, and this money goes to the company. Meena receives 20 shares for ₹2,000.', 'Kaveri Foods', 'Investors → company', '1,00,000 new shares are created'],
